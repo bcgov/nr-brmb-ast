@@ -88,6 +88,9 @@ only: each step also takes time to review the result, decide, and start the next
   ```bash
   mkdir -p ~/farmsprod/ora2pg
   ora2pg --project_base ~/farmsprod/ora2pg --init_project migprod
+  ```
+  Replace the placeholder before running:
+  ```
   cp <repo>/farms-liquibase/oracle-migration/ora2pg.conf.example ~/farmsprod/ora2pg/migprod/config/ora2pg.conf
   ```
   Then change these two lines in the generated `export_schema.sh`, so that only what the load needs is exported
@@ -131,9 +134,14 @@ only: each step also takes time to review the result, decide, and start the next
   `git fetch && git log --oneline --since=<last dry run date> origin/main -- farms-liquibase/database farms-liquibase/releases farms-liquibase/changelog.json`
 - **Restrict access to the temporary Oracle database schema**, before it receives any PROD data, so that other company
   staff can't reach that data. `oracle_set_passwords.sql` prompts for a password and sets it on `FARM` and
-  `PROXY_FARM_ADMIN`. Run it with SQL*Plus from `pre-work/`:
+  `PROXY_FARM_ADMIN`. Run it with SQL*Plus, in PowerShell (the quotes are needed, because PowerShell treats an
+  unquoted `@` as its own operator):
+  ```powershell
+  cd (git rev-parse --show-toplevel)
   ```
-  sqlplus system@<oracle-tns-name> @oracle_set_passwords.sql
+  Replace the placeholder before running:
+  ```
+  sqlplus system@<oracle-tns-name> "@farms-liquibase\oracle-migration\pre-work\oracle_set_passwords.sql"
   ```
   Use the new `FARM` password in the later steps.
 - [Steps](#steps) 1 to 3 can also be done in advance of receiving the data dump.
@@ -210,6 +218,7 @@ Shut down the Oracle PROD app (MAL_FARM) first.
 The DBA runs `expdp` as the schema owner or as `system` with `SCHEMAS=FARM`. The dry run used this on QA,
 serial and without parallelism. Ask the DBA to add `EXCLUDE=STATISTICS`, which ora2pg doesn't need.
 
+Replace the placeholders before running:
 ```
 expdp farm@<oracle-tns-name> DIRECTORY=DATA_PUMP_DIR DUMPFILE=expdp.<who>.farm.<yyyymmdd>.<env>.dmp VERSION=12.2.0 LOGFILE=expdp.<who>.farm.<yyyymmdd>.<env>.log EXCLUDE=STATISTICS
 ```
@@ -235,6 +244,7 @@ Time: a 1.04 GB test file took 2m30s (about 7 MB/s), so a 19.6 GB dump would tak
 Run `impdp` into `<temporary-oracle-server>`, SID `<oracle-sid>`, schema `FARM`. `<dump-file>` is the name of
 the `.dmp` file without the extension.
 
+Replace the placeholders before running:
 ```
 impdp farm@<oracle-tns-name> DIRECTORY=DATA_PUMP_DIR DUMPFILE=<dump-file>.dmp SCHEMAS=FARM LOGFILE=<dump-file>.dmp.<yyyymmdd>.<env>.log
 ```
