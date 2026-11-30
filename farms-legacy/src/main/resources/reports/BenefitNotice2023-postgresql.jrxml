@@ -1200,27 +1200,27 @@ from (
   select
     case
       when py.year = $P{V_YEAR}-5
-      then bct.contract_work_expenses
+      then bcm.contract_work_expenses
       else null
     end year_minus_5_grower_expense,
     case
       when py.year = $P{V_YEAR}-4
-      then bct.contract_work_expenses
+      then bcm.contract_work_expenses
       else null
     end year_minus_4_grower_expense,
     case
       when py.year = $P{V_YEAR}-3
-      then bct.contract_work_expenses
+      then bcm.contract_work_expenses
       else null
     end year_minus_3_grower_expense,
     case
       when py.year = $P{V_YEAR}-2
-      then bct.contract_work_expenses
+      then bcm.contract_work_expenses
       else null
     end year_minus_2_grower_expense,
     case
       when py.year = $P{V_YEAR}-1
-      then bct.contract_work_expenses
+      then bcm.contract_work_expenses
       else null
     end year_minus_1_grower_expense,
     null year_grower_expense
@@ -1233,8 +1233,8 @@ from (
        pyv.program_year_version_id
   join farms.farm_program_years py
     on py.program_year_id = pyv.program_year_id
-  join farms.farm_benefit_calc_totals bct
-    on bct.agristability_scenario_id =
+  join farms.farm_benefit_calc_margins bcm
+    on bcm.agristability_scenario_id =
        fas.agristability_scenario_id
   where refs.for_agristability_scenario_id =
         $P{IN_SCENARIO_ID}
@@ -1247,10 +1247,10 @@ from (
     null year_minus_3_grower_expense,
     null year_minus_2_grower_expense,
     null year_minus_1_grower_expense,
-    bct.contract_work_expenses year_grower_expense
+    bcm.contract_work_expenses year_grower_expense
   from farms.farm_agristability_scenarios fas
-  join farms.farm_benefit_calc_totals bct
-    on bct.agristability_scenario_id =
+  join farms.farm_benefit_calc_margins bcm
+    on bcm.agristability_scenario_id =
        fas.agristability_scenario_id
   where fas.agristability_scenario_id =
         $P{IN_SCENARIO_ID}
