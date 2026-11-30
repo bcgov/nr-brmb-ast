@@ -51,7 +51,8 @@ only: each step also takes time to review the result, decide, and start the next
 ### Can be done days ahead
 
 - **Install ora2pg** in WSL, once. The dry runs used ora2pg 25.0 built from source on Ubuntu 24.04, with Oracle
-  Instant Client 23.26 (basic and SDK).
+  Instant Client 23.26 (basic and SDK). These commands were reconstructed from shell history and haven't been run
+  on a clean machine.
   ```bash
   # packages
   sudo apt update
