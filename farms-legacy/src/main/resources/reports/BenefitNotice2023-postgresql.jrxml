@@ -170,7 +170,7 @@ new java.beans.Expression($V{VISUAL_STEP1_CHART}.getCategoryPlot().getRenderer()
 new java.beans.Expression($V{VISUAL_STEP1_CHART}.getCategoryPlot().getRenderer(), "setSeriesPaint", new Object[]{Integer.valueOf(3),new java.awt.Color(189,76,74)}).getValue(),
 new java.beans.Expression($V{VISUAL_STEP1_CHART}.getCategoryPlot().getRenderer(), "setShadowVisible", new Object[]{Boolean.FALSE}).getValue(),
 new java.beans.Expression($V{VISUAL_STEP1_CHART}.getCategoryPlot().getRenderer(), "setBarPainter", new Object[]{new org.jfree.chart.renderer.category.StandardBarPainter()}).getValue(),
-new java.beans.Expression($V{VISUAL_STEP1_CHART}.getCategoryPlot().getRenderer(), "setMaximumBarWidth", new Object[]{Double.valueOf(0.16)}).getValue(),
+new java.beans.Expression($V{VISUAL_STEP1_CHART}.getCategoryPlot().getRenderer(), "setMaximumBarWidth", new Object[]{Double.valueOf($F{VISUAL_NET_ACCRUAL_ADJUSTMENTS} != null && $F{VISUAL_NET_ACCRUAL_ADJUSTMENTS}.abs().compareTo(new java.math.BigDecimal("0.005")) >= 0 ? 0.12 : 0.16)}).getValue(),
 new java.beans.Expression($V{VISUAL_STEP1_CHART}.getCategoryPlot().getDomainAxis(), "setTickLabelFont", new Object[]{new java.awt.Font("Arial",java.awt.Font.PLAIN,7).deriveFont(6.5f)}).getValue(),
 new java.beans.Expression($V{VISUAL_STEP1_CHART}.getCategoryPlot().getDomainAxis(), "setTickLabelPaint", new Object[]{new java.awt.Color(23,54,77)}).getValue(),
 new java.beans.Expression($V{VISUAL_STEP1_CHART}.getCategoryPlot().getDomainAxis(), "setTickMarksVisible", new Object[]{Boolean.FALSE}).getValue(),
@@ -194,17 +194,17 @@ new java.beans.Expression($V{VISUAL_STEP1_EQUALS}, "setPaint", new Object[]{new 
 new java.beans.Expression($V{VISUAL_STEP1_EQUALS}, "setTextAnchor", new Object[]{org.jfree.ui.TextAnchor.CENTER}).getValue(),
 new java.beans.Expression($V{VISUAL_STEP1_EQUALS}, "setCategoryAnchor", new Object[]{org.jfree.chart.axis.CategoryAnchor.MIDDLE}).getValue(),
 new java.beans.Expression($V{VISUAL_STEP1_CHART}.getCategoryPlot(), "addAnnotation", new Object[]{$V{VISUAL_STEP1_EQUALS}}).getValue(),
-new java.beans.Expression($V{VISUAL_STEP1_ADJUSTMENT}, "setFont", new Object[]{new java.awt.Font("Arial",java.awt.Font.BOLD,6).deriveFont((float)Math.min(5.8,5.8*30.0/Math.max(1.0,new java.awt.Font("Arial",java.awt.Font.BOLD,6).deriveFont(5.8f).getStringBounds($V{VISUAL_STEP1_ADJUSTMENT}.getText(),new java.awt.font.FontRenderContext(null,true,true)).getWidth())))}).getValue(),
+new java.beans.Expression($V{VISUAL_STEP1_ADJUSTMENT}, "setFont", new Object[]{new java.awt.Font("Arial",java.awt.Font.BOLD,6).deriveFont((float)Math.min(5.8,5.8*27.0/Math.max(1.0,new java.awt.Font("Arial",java.awt.Font.BOLD,6).deriveFont(5.8f).getStringBounds($V{VISUAL_STEP1_ADJUSTMENT}.getText(),new java.awt.font.FontRenderContext(null,true,true)).getWidth())))}).getValue(),
 new java.beans.Expression($V{VISUAL_STEP1_ADJUSTMENT}, "setPaint", new Object[]{new java.awt.Color(15,61,112)}).getValue(),
 new java.beans.Expression($V{VISUAL_STEP1_ADJUSTMENT}, "setTextAnchor", new Object[]{org.jfree.ui.TextAnchor.CENTER}).getValue(),
 new java.beans.Expression($V{VISUAL_STEP1_ADJUSTMENT}, "setCategoryAnchor", new Object[]{org.jfree.chart.axis.CategoryAnchor.MIDDLE}).getValue(),
 $F{VISUAL_NET_ACCRUAL_ADJUSTMENTS} != null && $F{VISUAL_NET_ACCRUAL_ADJUSTMENTS}.abs().compareTo(new java.math.BigDecimal("0.005")) >= 0 ? new java.beans.Expression($V{VISUAL_STEP1_CHART}.getCategoryPlot(), "addAnnotation", new Object[]{$V{VISUAL_STEP1_ADJUSTMENT}}).getValue() : null,
-new java.beans.Expression($V{VISUAL_STEP1_ACCRUAL_CAPTION}, "setFont", new Object[]{new java.awt.Font("Arial",java.awt.Font.PLAIN,6).deriveFont(5.8f)}).getValue(),
+new java.beans.Expression($V{VISUAL_STEP1_ACCRUAL_CAPTION}, "setFont", new Object[]{new java.awt.Font("Arial",java.awt.Font.PLAIN,6).deriveFont(5.2f)}).getValue(),
 new java.beans.Expression($V{VISUAL_STEP1_ACCRUAL_CAPTION}, "setPaint", new Object[]{new java.awt.Color(15,61,112)}).getValue(),
 new java.beans.Expression($V{VISUAL_STEP1_ACCRUAL_CAPTION}, "setTextAnchor", new Object[]{org.jfree.ui.TextAnchor.CENTER}).getValue(),
 new java.beans.Expression($V{VISUAL_STEP1_ACCRUAL_CAPTION}, "setCategoryAnchor", new Object[]{org.jfree.chart.axis.CategoryAnchor.MIDDLE}).getValue(),
 $F{VISUAL_NET_ACCRUAL_ADJUSTMENTS} != null && $F{VISUAL_NET_ACCRUAL_ADJUSTMENTS}.abs().compareTo(new java.math.BigDecimal("0.005")) >= 0 ? new java.beans.Expression($V{VISUAL_STEP1_CHART}.getCategoryPlot(), "addAnnotation", new Object[]{$V{VISUAL_STEP1_ACCRUAL_CAPTION}}).getValue() : null,
-new java.beans.Expression($V{VISUAL_STEP1_ACCRUAL_CAPTION_END}, "setFont", new Object[]{new java.awt.Font("Arial",java.awt.Font.PLAIN,6).deriveFont(5.8f)}).getValue(),
+new java.beans.Expression($V{VISUAL_STEP1_ACCRUAL_CAPTION_END}, "setFont", new Object[]{new java.awt.Font("Arial",java.awt.Font.PLAIN,6).deriveFont(5.2f)}).getValue(),
 new java.beans.Expression($V{VISUAL_STEP1_ACCRUAL_CAPTION_END}, "setPaint", new Object[]{new java.awt.Color(15,61,112)}).getValue(),
 new java.beans.Expression($V{VISUAL_STEP1_ACCRUAL_CAPTION_END}, "setTextAnchor", new Object[]{org.jfree.ui.TextAnchor.CENTER}).getValue(),
 new java.beans.Expression($V{VISUAL_STEP1_ACCRUAL_CAPTION_END}, "setCategoryAnchor", new Object[]{org.jfree.chart.axis.CategoryAnchor.MIDDLE}).getValue(),
@@ -6319,7 +6319,7 @@ Farm Size]]></text>
 					<font fontName="Arial" size="10"/>
 				</textElement>
 				<textFieldExpression><![CDATA["If you disagree with an assessment, you can request an adjustment within <b>18 months</b> of your original Calculation of Program Benefits notice or file an official appeal within <b>90 days</b> of a decision."
-+ "\n\nFor regular participation, you must enroll and pay your fees by <b>April 30</b> and submit your annual tax data by <b>June 30</b> (both accept late entries with financial penalties)."
++ "\n\nFor regular participation, you must pay your enrolment fee by <b>April 30</b> and submit your annual tax data by <b>June 30</b> (both accept late entries with financial penalties)."
 + "\n\nAdditionally, if your farm experiences a severe income drop of 30% or more, you can request an Advance Payment by <b>March 31</b> of the following year to access up to 50% of your benefit early."
 + "\n\nAll applications can be completed quickly using the online forms available on our website at <style forecolor=\"#0563C1\" isUnderline=\"true\">gov.bc.ca/AgriStability</style>, or you can contact the B.C. AgriStability team for support by emailing <style forecolor=\"#0563C1\" isUnderline=\"true\">AgriStability@gov.bc.ca</style> or calling toll-free at 1-877-343-2767."]]></textFieldExpression>
 			</textField>
