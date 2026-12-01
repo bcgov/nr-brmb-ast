@@ -362,7 +362,29 @@ still match (the 02_dml scripts change nothing on PROD data).
    oc scale deployment farms-api-deployment-prod farms-legacy-deployment-prod --replicas=1 -n e980f4-prod
    ```
 3. Set the `pgpass.conf` password for `localhost:5436` back to `not_set`.
-4. Smoke test both apps.
+4. Smoke test both apps. Test farms-legacy in the browser. For farms-api, run these two read-only checks in WSL.
+
+   Health, which needs no sign-in. Pass: `HTTP 200` and `"validationStatus":"GREEN"`, including the database
+   connection. A request made just after startup can time out, so try again if it does.
+   ```bash
+   curl -sS -m 30 -w '\nHTTP %{http_code}\n' 'https://farms-api-route-prod-e980f4-prod.apps.silver.devops.gov.bc.ca/farms-api/v1/checkHealth?callstack=smoketest'
+   ```
+   Sign in and read a code table from farmsprod, logged in with `oc`. Pass: `HTTP 200` and more than zero codes
+   (32 on 2026-11-30). The client ID and secret are read from the app's ConfigMap without being printed.
+   ```bash
+   base=https://farms-api-route-prod-e980f4-prod.apps.silver.devops.gov.bc.ca/farms-api/v1
+   cfg() { oc get configmap farms-api-config-prod -n e980f4-prod -o "jsonpath={.data.$1}"; }
+   id=$(cfg CLIENT_ID)
+   token=$(curl -sS "https://login.microsoftonline.com/$(cfg TENANT_ID)/oauth2/v2.0/token" \
+     -d grant_type=client_credentials -d "client_id=$id" -d "scope=api://$id/.default" \
+     --data-urlencode client_secret@<(printf %s "$(cfg CLIENT_SECRET)") |
+     python3 -c 'import json,sys,re; r=json.load(sys.stdin); print(r.get("access_token","")); e=re.search(r"AADSTS\d+", r.get("error_description","")); e and print(r.get("error"), e.group(), file=sys.stderr)')
+   curl -sS -w '%{stderr}HTTP %{http_code}\n' -H @<(printf 'Authorization: Bearer %s' "$token") "$base/codeTables/farm_municipality_codes" |
+     python3 -c 'import json,sys; t=sys.stdin.read(); print(len(json.loads(t)["codes"]), "codes returned") if t else print("empty response")'
+   unset id token
+   ```
+   If sign-in fails, only Microsoft's error code is shown. Don't print its full error text, which can repeat the
+   values sent to it.
 5. **After the final load, set `max_wal_size` back to 64MB.** It was set to 1GB directly on the cluster for
    the loads (see [Preparation](#preparation)). A DB deploy does **not** put it back, because the chart's value
    hasn't changed. In WSL, logged in with `oc`:
