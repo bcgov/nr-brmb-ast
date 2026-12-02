@@ -43,7 +43,6 @@ public class OptOutSubmissionTest {
   static void configureLocally() throws Exception {
     ConfigurationUtility configuration = new ConfigurationUtility() {
       @Override public void initialize(Object resource) { }
-      @Override public String getEnvironment() { return "DEV"; }
       @Override public boolean getBoolean(String key) { return !ConfigurationKeys.CHEFS_OPT_OUT_ENABLED.equals(key) || optOutEnabled; }
       @Override public String getValue(String key) {
         if (key == null) return null;
@@ -239,6 +238,18 @@ public class OptOutSubmissionTest {
     assertEquals("PD", data.getAuthorizationSignatureDate());
     assertEquals("R", data.getRepresentativeSignature());
     assertEquals("RD", data.getRepresentativeSignatureDate());
+    JsonNode templateData = new ObjectMapper().valueToTree(data);
+    assertEquals("PD", templateData.path("signatureDate").asText());
+    assertEquals("RD", templateData.path("signatureDate1").asText());
+  }
+
+  @Test void readsSignatureKeysFromEarlierFormVersions() throws Exception {
+    String json = "{\"signature\":\"P\",\"signatureDate\":\"PD\",\"signature1\":\"R\",\"signatureDate1\":\"RD\"}";
+    OptOutSubmissionDataResource data = new ObjectMapper().readValue(json, OptOutSubmissionDataResource.class);
+    assertEquals("P", data.getAuthorizationSignature());
+    assertEquals("PD", data.getAuthorizationSignatureDate());
+    assertEquals("R", data.getRepresentativeSignature());
+    assertEquals("RD", data.getRepresentativeSignatureDate());
   }
 
   @Test void corePatchContainsOnlyTheEnrolmentStatus() {
@@ -259,6 +270,51 @@ public class OptOutSubmissionTest {
     assertEquals("Y", processor.getSubmissionRecordMap().get("request-1").getBceidFormInd());
     assertEquals("request-1", processor.reservations.owners.get(ENROLMENT_ID));
     assertEquals(0, processor.crm.validationTasks);
+  }
+
+  @Test void filesPdfAndResumesAfterFailureWithoutASecondTask() throws Exception {
+    Harness processor = new Harness(ChefsConstants.USER_TYPE_BASIC_BCEID, new Reservations());
+    processor.crm.failFiling = true;
+    assertThrows(ServiceException.class, () -> processor.processSubmission(submission("request", validData())));
+    assertEquals(SUBMITTED, processor.getSubmissionRecordMap().get("request").getSubmissionStatusCode());
+    processor.crm.failFiling = false;
+    processor.processSubmission(submission("request", validData()));
+    assertEquals(1, processor.crm.queued);
+    assertEquals("2027 OPT OUT 12345678", processor.crm.task.getSubject());
+    assertTrue(processor.crm.task.getDescription().contains("No longer farming"));
+    assertTrue(processor.crm.task.getDescription().endsWith(ChefsConstants.URL_VIEW_CHEFS_SUBMISSION_FORM + "request"));
+    assertEquals(processor.crm.task.getObjectIdTaskDataBind(), processor.crm.note.getObjectid_account());
+    assertEquals("2027_Opt Out_12345678_Form.pdf", processor.crm.note.getFilename());
+    assertEquals("JVBERg==", processor.crm.note.getDocumentbody());
+    assertEquals(PROCESSED, processor.getSubmissionRecordMap().get("request").getSubmissionStatusCode());
+  }
+
+  @Test void internalSubmissionsFileThePdfWithoutCreatingAnExternalTask() throws Exception {
+    Harness processor = new Harness(ChefsConstants.USER_TYPE_IDIR, new Reservations());
+    OptOutSubmissionDataResource data = validData();
+    data.setOrigin("internal");
+    data.setInternalMethod("chefsForm");
+    data.setEnvironment("DEV");
+    processor.processSubmission(submission("internal", data));
+    assertNull(processor.crm.task);
+    assertNotNull(processor.crm.note);
+    assertEquals(PROCESSED, processor.getSubmissionRecordMap().get("internal").getSubmissionStatusCode());
+  }
+
+  @Test void deathOfParticipantUsesDopSubject() throws Exception {
+    Harness processor = new Harness(ChefsConstants.USER_TYPE_BASIC_BCEID, new Reservations());
+    OptOutSubmissionDataResource data = validData();
+    data.setReasonForCancelling("deathOfParticipant");
+    data.setOnBehalfOfParticipant("yes");
+    data.setRepresentativeSignature("SAMPLE");
+    data.setSignatureFirstName("Sample");
+    data.setSignatureLastName("Executor");
+    data.setRepresentativeSignatureDate("2026/10/29");
+    data.setHowDoYouKnowTheParticipant("Executor");
+    data.setSimplefile(new ObjectMapper().readTree("[{\"name\":\"certificate.pdf\"}]"));
+    processor.processSubmission(submission("request", data));
+    assertEquals("2027 DOP 12345678", processor.crm.task.getSubject());
+    assertTrue(processor.crm.task.getDescription().contains("Death of participant"));
   }
 
   @Test void preventsAnotherFormFromOptingOutTheSameParticipantYear() throws Exception {
@@ -419,6 +475,9 @@ public class OptOutSubmissionTest {
         }
       };
     }
+    @Override protected String generatePdf(SubmissionParentResource<OptOutSubmissionDataResource> metadata, String filename) {
+      return "JVBERg==";
+    }
     @Override protected Client readClient(Integer pin) { return client(); }
     @Override protected String getValidationQueueId() { return "local-validation"; }
     @Override protected ChefsSubmission createOrUpdateSubmission(ChefsSubmission record) {
@@ -434,6 +493,30 @@ public class OptOutSubmissionTest {
     int updates; int validationTasks; Integer requestedYear; String updatedId;
     boolean failAfterApplying; boolean failBeforeApplying;
     FakeCore() { account.setAccountid("sample-account"); enrolment.setVsi_participantprogramyearid(ENROLMENT_ID); }
+    CrmTaskResource task;
+    CrmAccountAnnotationResource note;
+    int queued;
+    boolean failFiling;
+    @Override public CrmQueueResource getQueueByName(String name) {
+      assertEquals(ConfigurationKeys.CRM_QUEUES_OPT_OUT, name);
+      CrmQueueResource queue = new CrmQueueResource();
+      queue.setQueueId("opt-out-queue");
+      return queue;
+    }
+    @Override public CrmTaskResource createAndGetTask(String subject, String description, CrmAccountResource regarding, String queueId) {
+      assertEquals("opt-out-queue", queueId);
+      task = new CrmTaskResource();
+      task.setSubject(subject);
+      task.setDescription(description);
+      task.setAccountIdParameter(regarding.getAccountid());
+      task.setActivityId("task-" + ++queued);
+      return task;
+    }
+    @Override public <T> T uploadFileToNote(T value) throws ServiceException {
+      if (failFiling) throw new ServiceException("Simulated PDF filing failure");
+      note = (CrmAccountAnnotationResource) value;
+      return value;
+    }
     @Override public CrmAccountResource getAccountByPin(int pin) { return account; }
     @Override public CrmProgramYearResource getProgramYear(int year) {
       requestedYear = year;

@@ -24,9 +24,6 @@ public final class ConfigurationKeys {
 
   }
 
-  public static final String APPLICATION_ENVIRONMENT =
-    "application.environment";
-
   public static final String APPLICATION_VERSION =
     "application.version";
 
@@ -326,6 +323,7 @@ public final class ConfigurationKeys {
 
   public static final String CRM_QUEUES_SUPPLEMENTAL_VALIDATION = "CRM - Queues - Supplemental Validation";
 
+  public static final String CRM_QUEUES_OPT_OUT = "CRM - Queues - Opt Out";
   public static final String CRM_QUEUES_OPT_OUT_VALIDATION = "CRM - Queues - Opt Out Validation";
 
   public static final String CRM_QUEUES_STATEMENT_A_VALIDATION = "CRM - Queues - Statement A Validation";
@@ -448,6 +446,8 @@ public final class ConfigurationKeys {
   public static final String CDOGS_CLIENT_SECRET = "CDOGS - Client Secret";
 
   public static final String CDOGS_NOL_TEMPLATE_GUID = "CDOGS - NOL - Template GUID";
+
+  public static final String CDOGS_OPT_OUT_TEMPLATE_GUID = "CDOGS - Opt Out - Template GUID";
 
   public static final String CDOGS_INTERIM_TEMPLATE_GUID = "CDOGS - Interim - Template GUID";
 

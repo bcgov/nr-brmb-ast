@@ -61,7 +61,6 @@ public class ChefsStatementAIndividualsSubmissionTest extends ChefsSubmissionTes
     instance.setAccessible(true);
     instance.set(null, new ConfigurationUtility() {
       @Override public void initialize(Object resource) { }
-      @Override public String getEnvironment() { return originalConfiguration.getEnvironment(); }
       @Override public String getValue(String key) { return originalConfiguration.getValue(key); }
       @Override public boolean getBoolean(String key) {
         return ConfigurationKeys.CHEFS_BASIC_BCEID_FORMS_ENABLED.equals(key)

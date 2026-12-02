@@ -53,6 +53,7 @@ import ca.bc.gov.srm.farm.chefs.resource.coverage.CoverageSubmissionDataResource
 import ca.bc.gov.srm.farm.chefs.resource.interim.InterimSubmissionDataResource;
 import ca.bc.gov.srm.farm.chefs.resource.nol.NolSubmissionDataResource;
 import ca.bc.gov.srm.farm.chefs.resource.npp.NppSubmissionDataResource;
+import ca.bc.gov.srm.farm.chefs.resource.optOut.OptOutSubmissionDataResource;
 import ca.bc.gov.srm.farm.chefs.resource.statementA.StatementASubmissionDataResource;
 import ca.bc.gov.srm.farm.chefs.resource.statementA.StatementAIndividualsSubmissionDataResource;
 import ca.bc.gov.srm.farm.chefs.resource.submission.ChefsSubmissionDataResource;
@@ -144,6 +145,14 @@ public class CdogsServiceImpl extends BaseService implements CdogsService {
     Map<Integer, File> map = new HashMap<>();
     map.put(data.getAgriStabilityPin(), generatedPdfFromTemplate(templateGuid, fileName, cdogsTemplateDataResource));
     return map;
+  }
+
+  @Override
+  public InputStream renderOptOutForm(SubmissionParentResource<OptOutSubmissionDataResource> submission, String filename)
+      throws ServiceException {
+    OptOutSubmissionDataResource data = submission.getSubmission().getData();
+    populateSubmissionMetaData(submission, data);
+    return generatedInputStreamFromTemplate(cdogsConfig.getOptOutTemplateGuid(), createCdogsTemplateDataResource(data, filename));
   }
 
   @Override

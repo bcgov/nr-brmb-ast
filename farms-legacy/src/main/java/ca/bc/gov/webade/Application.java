@@ -81,13 +81,6 @@ public interface Application extends ApplicationMBean {
 	public String getApplicationCode();
 
     /**
-     * Get the deployment environment this application is deployed in.
-     * 
-     * @return The application environment code.
-     */
-    public String getApplicationEnvironment();
-
-    /**
      * get the roles used by this application.
      * 
      * @return a list of the application roles
