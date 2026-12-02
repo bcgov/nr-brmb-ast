@@ -11,6 +11,7 @@
 package ca.bc.gov.srm.farm.chefs.resource.optOut;
 
 import java.math.BigDecimal;
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -114,6 +115,39 @@ public class OptOutSubmissionDataResource extends ChefsSubmissionDataResource {
     bandNumber = value;
   }
 
+  public String optOutPdfFilename() {
+    return String.format("%s_Opt Out_%s_Form.pdf", getYear(), getParticipantPin());
+  }
+
+  // CHEFS versions 1–6 and the existing CDOGS template use these date keys.
+  @JsonProperty("signatureDate")
+  public String getPdfSignatureDate() {
+    return authorizationSignatureDate;
+  }
+
+  @JsonProperty("signatureDate")
+  public void setLegacySignatureDate(String value) {
+    authorizationSignatureDate = value;
+  }
+
+  @JsonProperty("signatureDate1")
+  public String getPdfRepresentativeSignatureDate() {
+    return representativeSignatureDate;
+  }
+
+  @JsonProperty("signatureDate1")
+  public void setLegacyRepresentativeSignatureDate(String value) {
+    representativeSignatureDate = value;
+  }
+
+  public String getCancellationReasonLabel() {
+    if ("noLongerFarming".equals(reasonForCancelling)) return "No longer farming";
+    if ("agriStabilityIsDifficultToUnderstand".equals(reasonForCancelling)) return "AgriStability is difficult to understand";
+    if ("deathOfParticipant".equals(reasonForCancelling)) return "Death of participant";
+    if ("otherSpecify".equals(reasonForCancelling)) return "Other (specify)";
+    return reasonForCancelling;
+  }
+
   public String getReasonForCancelling() {
     return reasonForCancelling;
   }
@@ -150,6 +184,7 @@ public class OptOutSubmissionDataResource extends ChefsSubmissionDataResource {
     return representativeSignature;
   }
 
+  @JsonAlias("signature1")
   public void setRepresentativeSignature(String value) {
     representativeSignature = value;
   }
@@ -200,6 +235,7 @@ public class OptOutSubmissionDataResource extends ChefsSubmissionDataResource {
     return authorizationSignature;
   }
 
+  @JsonAlias("signature")
   public void setAuthorizationSignature(String value) {
     authorizationSignature = value;
   }

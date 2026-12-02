@@ -14,17 +14,23 @@ import static ca.bc.gov.srm.farm.chefs.database.ChefsSubmissionStatusCodes.*;
 import static ca.bc.gov.srm.farm.chefs.forms.OptOutFormConstants.*;
 import static ca.bc.gov.srm.farm.chefs.forms.ChefsFormConstants.*;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.sql.Connection;
+import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
+
+import org.apache.commons.io.IOUtils;
 
 import ca.bc.gov.srm.farm.chefs.ChefsConstants;
 import ca.bc.gov.srm.farm.chefs.database.ChefsFormTypeCodes;
 import ca.bc.gov.srm.farm.chefs.resource.optOut.OptOutSubmissionDataResource;
-import ca.bc.gov.srm.farm.chefs.resource.submission.SubmissionParentResource;
 import ca.bc.gov.srm.farm.chefs.resource.submission.ChefsSubmissionDataResource;
+import ca.bc.gov.srm.farm.chefs.resource.submission.SubmissionParentResource;
 import ca.bc.gov.srm.farm.configuration.ConfigurationKeys;
 import ca.bc.gov.srm.farm.crm.CrmConstants;
+import ca.bc.gov.srm.farm.crm.resource.CrmAccountAnnotationResource;
 import ca.bc.gov.srm.farm.crm.resource.CrmAccountResource;
 import ca.bc.gov.srm.farm.crm.resource.CrmEnrolmentResource;
 import ca.bc.gov.srm.farm.crm.resource.CrmProgramYearResource;
@@ -35,6 +41,7 @@ import ca.bc.gov.srm.farm.dao.OptOutSubmissionDAO;
 import ca.bc.gov.srm.farm.domain.Client;
 import ca.bc.gov.srm.farm.domain.chefs.ChefsSubmission;
 import ca.bc.gov.srm.farm.exception.ServiceException;
+import ca.bc.gov.srm.farm.service.ServiceFactory;
 
 public class OptOutSubmissionProcessor extends ChefsSubmissionProcessor<OptOutSubmissionDataResource> {
   protected OptOutSubmissionDAO optOutDao = new OptOutSubmissionDAO();
@@ -93,9 +100,55 @@ public class OptOutSubmissionProcessor extends ChefsSubmissionProcessor<OptOutSu
     if (!Integer.valueOf(CrmConstants.ENROLMENT_STATUS_CODE_OPTED_OUT).equals(enrolment.getEnrolmentStatusCode())) {
       crmDao.updateEnrolmentStatus(enrolmentId, CrmConstants.ENROLMENT_STATUS_CODE_OPTED_OUT);
     }
+
+    // External submissions go to the Opt Out queue for staff follow-up.
+    if (!FIELD_VALUE_ORIGIN_INTERNAL.equals(data.getOrigin()) && record.getMainTaskGuid() == null) {
+      String queueName = configUtil.getValue(ConfigurationKeys.CRM_QUEUES_OPT_OUT);
+      CrmQueueResource queue = crmDao.getQueueByName(queueName);
+      if (queue == null) {
+        throw new ServiceException("Opt Out queue was not found: " + queueName);
+      }
+
+      String kind = "deathOfParticipant".equals(data.getReasonForCancelling()) ? "DOP" : "OPT OUT";
+      String subject = String.format("%s %s %s", data.getYear(), kind, data.getParticipantPin());
+      String details = data.getPleaseDescribeTheSpecificReasonForCancelling();
+      String reason = data.getCancellationReasonLabel() + (nonBlank(details) ? "\n" + details.trim() : "");
+      String description = reason + "\n" + configUtil.getValue(ConfigurationKeys.CHEFS_UI_URL)
+          + ChefsConstants.URL_VIEW_CHEFS_SUBMISSION_FORM + guid;
+      CrmTaskResource task = crmDao.createAndGetTask(subject, description, account, queue.getQueueId());
+      // Save the task ID now so a PDF filing failure can be retried without creating another task.
+      record.setMainTaskGuid(task.getActivityId());
+      createOrUpdateSubmission(record);
+    }
+
+    // File the PDF on the participant's CORE account for both internal and external submissions.
+    fileSubmission(metadata, account.getAccountid());
     record.setSubmissionStatusCode(PROCESSED);
     createOrUpdateSubmission(record);
     return null;
+  }
+
+  private void fileSubmission(SubmissionParentResource<OptOutSubmissionDataResource> metadata, String accountId)
+      throws ServiceException {
+    OptOutSubmissionDataResource data = metadata.getSubmission().getData();
+    String filename = data.optOutPdfFilename();
+    CrmAccountAnnotationResource note = new CrmAccountAnnotationResource();
+    note.setEntityId(accountId);
+    note.setSubject(FORM_LONG_NAME);
+    note.setNotetext("Upload CHEFS Opt Out Form");
+    note.setIsdocument(true);
+    note.setFilename(filename);
+    note.setDocumentbody(generatePdf(metadata, filename));
+    crmDao.uploadFileToNote(note);
+  }
+
+  protected String generatePdf(SubmissionParentResource<OptOutSubmissionDataResource> metadata, String filename)
+      throws ServiceException {
+    try (InputStream pdf = ServiceFactory.getCdogsService().renderOptOutForm(metadata, filename)) {
+      return Base64.getEncoder().encodeToString(IOUtils.toByteArray(pdf));
+    } catch (IOException e) {
+      throw new ServiceException(e);
+    }
   }
 
   @Override
