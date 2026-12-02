@@ -24,9 +24,6 @@ public final class ConfigurationKeys {
 
   }
 
-  public static final String APPLICATION_ENVIRONMENT =
-    "application.environment";
-
   public static final String APPLICATION_VERSION =
     "application.version";
 

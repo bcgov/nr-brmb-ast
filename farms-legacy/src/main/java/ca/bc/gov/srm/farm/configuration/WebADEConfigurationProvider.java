@@ -201,8 +201,6 @@ class WebADEConfigurationProvider extends ConfigurationProvider {
 
     webADEproperties.put(ConfigurationKeys.APPLICATION_CODE,
       app.getApplicationCode());
-    webADEproperties.put(ConfigurationKeys.APPLICATION_ENVIRONMENT,
-      app.getApplicationEnvironment());
     setInitialized(true);
   }
 
