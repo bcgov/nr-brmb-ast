@@ -65,6 +65,10 @@ public class CdogsConfigurationUtil {
 	  return configUtil.getValue(ConfigurationKeys.CDOGS_CASH_MARGINS_TEMPLATE_GUID);
 	}
 
+	public String getOptOutTemplateGuid() {
+	  return configUtil.getValue(ConfigurationKeys.CDOGS_OPT_OUT_TEMPLATE_GUID);
+	}
+
 	public String getCoverageTemplateGuid() {
 	  return configUtil.getValue(ConfigurationKeys.CDOGS_COVERAGE_TEMPLATE_GUID);
 	}

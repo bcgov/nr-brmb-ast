@@ -11,8 +11,11 @@
 package ca.bc.gov.srm.farm.service;
 
 import java.io.File;
+import java.io.InputStream;
 import java.util.Map;
 
+import ca.bc.gov.srm.farm.chefs.resource.optOut.OptOutSubmissionDataResource;
+import ca.bc.gov.srm.farm.chefs.resource.submission.SubmissionParentResource;
 import ca.bc.gov.srm.farm.domain.Scenario;
 import ca.bc.gov.srm.farm.exception.ServiceException;
 
@@ -21,6 +24,8 @@ public interface CdogsService {
   Map<Integer,File> createCdogsAdjustmentFormDocument(String submissionGuid, String formUserType) throws ServiceException;
 
   Map<Integer, File> createCdogsCashMarginsFormDocument(String submissionGuid, String formUserType) throws ServiceException;
+
+  InputStream renderOptOutForm(SubmissionParentResource<OptOutSubmissionDataResource> submission, String filename) throws ServiceException;
 
   Map<Integer, File> createCdogsCoverageFormDocument(String submissionGuid, String formUserType) throws ServiceException;
 

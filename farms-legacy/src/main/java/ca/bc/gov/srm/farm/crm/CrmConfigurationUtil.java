@@ -200,6 +200,9 @@ public class CrmConfigurationUtil {
     String taskAppPath = null;
     
     switch (formTypeCode) {
+    case ChefsFormTypeCodes.OPT_OUT:
+      taskAppPath = "task";
+      break;
     case ChefsFormTypeCodes.CN:
       taskAppPath = APP_PATH_COVERAGE_NOTICE_TASK;
       break;

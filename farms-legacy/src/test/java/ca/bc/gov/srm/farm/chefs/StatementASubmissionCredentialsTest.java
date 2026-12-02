@@ -171,7 +171,6 @@ public class StatementASubmissionCredentialsTest {
     putCredentials(ConfigurationKeys.CHEFS_SUPPLEMENTAL_IDIR_FORM_GUID, ConfigurationKeys.CHEFS_SUPPLEMENTAL_IDIR_FORM_API_KEY, "supplemental");
     setField(ConfigurationUtility.class, "instance", new ConfigurationUtility() {
       @Override public void initialize(Object resource) { }
-      @Override public String getEnvironment() { return "DEV"; }
       @Override public String getValue(String key) { return settings.getOrDefault(key, "local-test"); }
       @Override public boolean getBoolean(String key) { return false; }
     });

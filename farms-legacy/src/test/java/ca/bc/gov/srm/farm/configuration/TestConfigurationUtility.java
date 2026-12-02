@@ -71,9 +71,4 @@ final class TestConfigurationUtility extends ConfigurationUtility {
     setInitialized(true);
   }
 
-  @Override
-  public String getEnvironment() {
-    return "DEV";
-  }
-
 }
