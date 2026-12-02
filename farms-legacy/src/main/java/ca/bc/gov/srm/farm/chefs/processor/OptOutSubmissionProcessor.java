@@ -169,7 +169,7 @@ public class OptOutSubmissionProcessor extends ChefsSubmissionProcessor<OptOutSu
     if (ChefsConstants.USER_TYPE_IDIR.equals(formUserType) && !hasAdminValues(data)) {
       data.setOrigin(FIELD_VALUE_ORIGIN_EXTERNAL);
       data.setExternalMethod(FIELD_VALUE_METHOD_CHEFS_FORM);
-      data.setEnvironment(configUtil.getEnvironment());
+      data.setEnvironment(configUtil.getValue(ConfigurationKeys.ENVIRONMENT_NAME));
     }
     return super.handleAdminSection(guid, data, record);
   }
