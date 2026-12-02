@@ -269,6 +269,7 @@ public class CrmRestApiDao extends RestApiDao {
     CrmTaskResource createdTask = post(task, crmConfig.getTaskUrl(), CrmConstants.HEADER_ENTITY_URL);
     
     if (queueId != null) {
+      // Generic tasks may have no queue item yet. Route existing items, or add the new task to its queue.
       String taskId = createdTask.getActivityId();
       CrmQueueItemResource queueItem = getQueueItemByTaskId(taskId);
       if (queueItem == null) {

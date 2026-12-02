@@ -60,7 +60,7 @@ public class ChefsOptOutSubmissionTest extends ChefsSubmissionTest {
     submissions.clear();
     uploadedNotes.clear();
     settings = ConfigurationUtility.getInstance();
-    assertEquals("DEV", settings.getEnvironment());
+    assertEquals("DEV", settings.getValue(ConfigurationKeys.ENVIRONMENT_NAME));
     pin = 3778842;
     assertEquals(FIXTURE_SIN, readDAO.readClient(pin).getSin(), "Expected the synthetic Individual fixture");
     accountId = crmDao.getAccountByPin(pin).getAccountid();
