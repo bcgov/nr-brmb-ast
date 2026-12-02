@@ -1,0 +1,18 @@
+{
+    "databaseChangeLog": [
+        {
+            "changeSet": {
+                "author": "awilkinson",
+                "id": "01_00_00/00/farms/opt_out_filing_config",
+                "changes": [
+                    {
+                        "sqlFile": {
+                            "relativeToChangeLogFile": "true",
+                            "path": "../../../../../database/farms/dml/opt_out_filing_config.sql"
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}
