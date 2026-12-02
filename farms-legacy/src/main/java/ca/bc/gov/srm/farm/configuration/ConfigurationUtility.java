@@ -950,7 +950,4 @@ public abstract class ConfigurationUtility {
     this.initialized = initialized;
   }
 
-
-  public abstract String getEnvironment();
-
 }

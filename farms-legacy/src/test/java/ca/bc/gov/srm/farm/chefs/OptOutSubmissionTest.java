@@ -43,7 +43,6 @@ public class OptOutSubmissionTest {
   static void configureLocally() throws Exception {
     ConfigurationUtility configuration = new ConfigurationUtility() {
       @Override public void initialize(Object resource) { }
-      @Override public String getEnvironment() { return "DEV"; }
       @Override public boolean getBoolean(String key) { return !ConfigurationKeys.CHEFS_OPT_OUT_ENABLED.equals(key) || optOutEnabled; }
       @Override public String getValue(String key) {
         if (key == null) return null;

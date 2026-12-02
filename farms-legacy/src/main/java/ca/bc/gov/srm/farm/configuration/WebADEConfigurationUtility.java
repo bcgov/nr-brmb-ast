@@ -45,30 +45,6 @@ class WebADEConfigurationUtility extends ConfigurationUtility {
 
 
   /**
-   * getApplicationVersion.
-   *
-   * @return  The return value
-   */
-  public String getApplicationVersion() {
-    checkInitialized();
-
-    Application app = WebADERequest.getInstance().getApplication();
-
-    return app.getApplicationEnvironment();
-  }
-
-
-  @Override
-  public String getEnvironment() {
-    checkInitialized();
-
-    Application app = WebADERequest.getInstance().getApplication();
-
-    return app.getApplicationEnvironment();
-  }
-
-
-  /**
    * getServerName.
    *
    * @return  The return value

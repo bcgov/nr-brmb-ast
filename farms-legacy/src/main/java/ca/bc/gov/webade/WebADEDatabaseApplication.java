@@ -73,11 +73,6 @@ public final class WebADEDatabaseApplication implements Application, Serializabl
     }
 
     @Override
-    public String getApplicationEnvironment() {
-        return "DEV";
-    }
-
-    @Override
     public AppRoles getRoles() {
         return this.roles;
     }

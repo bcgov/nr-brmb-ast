@@ -203,7 +203,6 @@ public class ChefsOptOutSubmissionTest extends ChefsSubmissionTest {
       // Enable only this processor instance while shared polling stays under DEV configuration.
       configUtil = new ConfigurationUtility() {
         @Override public void initialize(Object resource) { }
-        @Override public String getEnvironment() { return settings.getEnvironment(); }
         @Override public String getValue(String key) { return settings.getValue(key); }
         @Override public boolean getBoolean(String key) {
           return ConfigurationKeys.CHEFS_OPT_OUT_ENABLED.equals(key) || settings.getBoolean(key);
