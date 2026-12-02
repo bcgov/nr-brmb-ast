@@ -28,6 +28,7 @@
 		<parameter name="P_NEGATIVE_MARGIN_BENEFIT" class="java.math.BigDecimal"/>
 		<parameter name="P_SUPPLY_MANAGED_COMMODITIES_ADJ" class="java.math.BigDecimal"/>
 		<parameter name="P_BENEFIT_TOTAL" class="java.math.BigDecimal"/>
+		<parameter name="P_APPLIED_STANDARD_MAXIMUM" class="java.math.BigDecimal"/>
 		<parameter name="P_STANDARD_BENEFIT" class="java.math.BigDecimal"/>
 		<parameter name="P_ENH_ADDITIONAL_BENEFIT" class="java.math.BigDecimal"/>
 		<parameter name="P_BENEFIT_BEFORE_COMBIND_FRM_PCT" class="java.math.BigDecimal"/>
@@ -342,10 +343,13 @@ $P{P_TIER3_TRIGGER} == null ? null : new java.beans.Expression($V{VISUAL_THRESHO
 		<variable name="VISUAL_GROSS_RATE_LABEL" class="java.lang.String">
 			<variableExpression><![CDATA[Boolean.TRUE.equals($V{VISUAL_GROSS_RATE_MISSING}) ? "<style size=\"6.5\">Rate\nmissing*</style>" : ($V{VISUAL_GROSS_COMMON_RATE} != null ? (Boolean.TRUE.equals($V{VISUAL_GROSS_RECONCILES}) ? "x " : "") + new java.text.DecimalFormat("0.##").format($V{VISUAL_GROSS_COMMON_RATE}) + "%" + (Boolean.TRUE.equals($V{VISUAL_GROSS_RECONCILES}) ? "" : "*") : "<style size=\"6.5\">Pos. " + new java.text.DecimalFormat("0.##").format($V{VISUAL_GROSS_POSITIVE_RATE}) + "%\nNeg. " + new java.text.DecimalFormat("0.##").format($V{VISUAL_GROSS_NEGATIVE_RATE}) + "%" + (Boolean.TRUE.equals($V{VISUAL_GROSS_RECONCILES}) ? "" : "*") + "</style>") + (Boolean.TRUE.equals($V{VISUAL_GROSS_RECONCILES}) && $P{P_SUPPLY_MANAGED_COMMODITIES_ADJ} != null && $P{P_SUPPLY_MANAGED_COMMODITIES_ADJ}.signum()!=0 ? "\n- adj." : "")]]></variableExpression>
 		</variable>
+		<variable name="VISUAL_STEP4_RESULT" class="java.math.BigDecimal">
+			<variableExpression><![CDATA[$P{P_APPLIED_STANDARD_MAXIMUM} == null ? $P{P_BENEFIT_BEFORE_DEDUCTIONS} : $P{P_APPLIED_STANDARD_MAXIMUM}]]></variableExpression>
+		</variable>
 		<variable name="VISUAL_GROSS_CHART_DATA" class="org.jfree.data.xy.DefaultIntervalXYDataset">
 			<variableExpression><![CDATA[(org.jfree.data.xy.DefaultIntervalXYDataset)new Object[]{org.jfree.data.xy.DefaultIntervalXYDataset.class.getMethod("addSeries",new Class[]{Comparable.class,double[][].class}).invoke($V{VISUAL_GROSS_CHART_DATA},new Object[]{"Payment trigger",new double[][]{new double[]{0.8},new double[]{0.4},new double[]{1.2000000000000002},new double[]{($P{P_TIER3_TRIGGER} == null ? 0.0 : $P{P_TIER3_TRIGGER}.doubleValue())},new double[]{0.0},new double[]{($P{P_TIER3_TRIGGER} == null ? 0.0 : $P{P_TIER3_TRIGGER}.abs().doubleValue())}}}),
 org.jfree.data.xy.DefaultIntervalXYDataset.class.getMethod("addSeries",new Class[]{Comparable.class,double[][].class}).invoke($V{VISUAL_GROSS_CHART_DATA},new Object[]{"Year margin",new double[][]{new double[]{2.8},new double[]{2.4},new double[]{3.1999999999999997},new double[]{($P{P_PROGRAM_YEAR_MARGIN} == null ? 0.0 : $P{P_PROGRAM_YEAR_MARGIN}.doubleValue())},new double[]{0.0},new double[]{($P{P_PROGRAM_YEAR_MARGIN} == null ? 0.0 : $P{P_PROGRAM_YEAR_MARGIN}.abs().doubleValue())}}}),
-org.jfree.data.xy.DefaultIntervalXYDataset.class.getMethod("addSeries",new Class[]{Comparable.class,double[][].class}).invoke($V{VISUAL_GROSS_CHART_DATA},new Object[]{"Gross benefit",new double[][]{new double[]{9.57},new double[]{9.27},new double[]{9.87},new double[]{($P{P_BENEFIT_BEFORE_DEDUCTIONS} == null ? 0.0 : $P{P_BENEFIT_BEFORE_DEDUCTIONS}.doubleValue())},new double[]{0.0},new double[]{($P{P_BENEFIT_BEFORE_DEDUCTIONS} == null ? 0.0 : $P{P_BENEFIT_BEFORE_DEDUCTIONS}.abs().doubleValue())}}}),$V{VISUAL_GROSS_CHART_DATA}}[3]]]></variableExpression>
+org.jfree.data.xy.DefaultIntervalXYDataset.class.getMethod("addSeries",new Class[]{Comparable.class,double[][].class}).invoke($V{VISUAL_GROSS_CHART_DATA},new Object[]{"Gross benefit",new double[][]{new double[]{9.57},new double[]{9.27},new double[]{9.87},new double[]{($V{VISUAL_STEP4_RESULT} == null ? 0.0 : $V{VISUAL_STEP4_RESULT}.doubleValue())},new double[]{0.0},new double[]{($V{VISUAL_STEP4_RESULT} == null ? 0.0 : $V{VISUAL_STEP4_RESULT}.abs().doubleValue())}}}),$V{VISUAL_GROSS_CHART_DATA}}[3]]]></variableExpression>
 			<initialValueExpression><![CDATA[new org.jfree.data.xy.DefaultIntervalXYDataset()]]></initialValueExpression>
 		</variable>
 		<variable name="VISUAL_GROSS_CHART" class="org.jfree.chart.JFreeChart">
@@ -362,7 +366,7 @@ new java.beans.Expression($V{VISUAL_GROSS_CHART}.getXYPlot(),"setRangeGridlinesV
 new java.beans.Expression($V{VISUAL_GROSS_CHART}.getXYPlot().getRangeAxis(),"setVisible",new Object[]{Boolean.FALSE}).getValue(),
 new java.beans.Expression($V{VISUAL_GROSS_CHART}.getXYPlot().getDomainAxis(),"setVisible",new Object[]{Boolean.FALSE}).getValue(),
 new java.beans.Expression($V{VISUAL_GROSS_CHART}.getXYPlot().getDomainAxis(),"setRange",new Object[]{Double.valueOf(0.0),Double.valueOf(10.34)}).getValue(),
-new java.beans.Expression($V{VISUAL_GROSS_CHART}.getXYPlot().getRangeAxis(),"setRange",new Object[]{Double.valueOf(0.0),Double.valueOf(Math.max(1.0,Math.max(($P{P_TIER3_TRIGGER} == null ? 0.0 : $P{P_TIER3_TRIGGER}.abs().doubleValue()),Math.max(($P{P_PROGRAM_YEAR_MARGIN} == null ? 0.0 : $P{P_PROGRAM_YEAR_MARGIN}.abs().doubleValue()),($P{P_BENEFIT_BEFORE_DEDUCTIONS} == null ? 0.0 : $P{P_BENEFIT_BEFORE_DEDUCTIONS}.abs().doubleValue()))))*1.20)}).getValue(),
+new java.beans.Expression($V{VISUAL_GROSS_CHART}.getXYPlot().getRangeAxis(),"setRange",new Object[]{Double.valueOf(0.0),Double.valueOf(Math.max(1.0,Math.max(($P{P_TIER3_TRIGGER} == null ? 0.0 : $P{P_TIER3_TRIGGER}.abs().doubleValue()),Math.max(($P{P_PROGRAM_YEAR_MARGIN} == null ? 0.0 : $P{P_PROGRAM_YEAR_MARGIN}.abs().doubleValue()),($V{VISUAL_STEP4_RESULT} == null ? 0.0 : $V{VISUAL_STEP4_RESULT}.abs().doubleValue()))))*1.20)}).getValue(),
 new java.beans.Expression($V{VISUAL_GROSS_CHART}.getXYPlot().getRenderer(),"setUseYInterval",new Object[]{Boolean.TRUE}).getValue(),
 new java.beans.Expression($V{VISUAL_GROSS_CHART}.getXYPlot().getRenderer(),"setShadowVisible",new Object[]{Boolean.FALSE}).getValue(),
 new java.beans.Expression($V{VISUAL_GROSS_CHART}.getXYPlot().getRenderer(),"setBarPainter",new Object[]{new org.jfree.chart.renderer.xy.StandardXYBarPainter()}).getValue(),
@@ -374,7 +378,8 @@ new java.beans.Expression($V{VISUAL_GROSS_CHART}.getXYPlot().getRenderer(),"setB
 new java.beans.Expression($V{VISUAL_GROSS_CHART}.getXYPlot().getRenderer(),"setBaseItemLabelPaint",new Object[]{new java.awt.Color(23,54,77)}).getValue(),
 new java.beans.Expression($V{VISUAL_GROSS_CHART}.getXYPlot().getRenderer(),"setBaseItemLabelGenerator",new Object[]{new org.jfree.chart.labels.StandardXYItemLabelGenerator("{2}",new java.text.DecimalFormat("0"),new java.text.DecimalFormat("$#,##0;-$#,##0"))}).getValue(),
 new java.beans.Expression($V{VISUAL_GROSS_CHART}.getXYPlot().getRenderer(),"setBasePositiveItemLabelPosition",new Object[]{new org.jfree.chart.labels.ItemLabelPosition(org.jfree.chart.labels.ItemLabelAnchor.OUTSIDE12,org.jfree.ui.TextAnchor.BOTTOM_CENTER)}).getValue(),
-new java.beans.Expression($V{VISUAL_GROSS_CHART}.getXYPlot().getRenderer(),"setBaseNegativeItemLabelPosition",new Object[]{new org.jfree.chart.labels.ItemLabelPosition(org.jfree.chart.labels.ItemLabelAnchor.OUTSIDE6,org.jfree.ui.TextAnchor.TOP_CENTER)}).getValue(),new net.sf.jasperreports.charts.util.DrawChartRendererImpl($V{VISUAL_GROSS_CHART},null)}[23]]]></variableExpression>
+new java.beans.Expression($V{VISUAL_GROSS_CHART}.getXYPlot().getRenderer(),"setSeriesPositiveItemLabelPosition",new Object[]{Integer.valueOf(2),new org.jfree.chart.labels.ItemLabelPosition(org.jfree.chart.labels.ItemLabelAnchor.OUTSIDE2,org.jfree.ui.TextAnchor.BOTTOM_RIGHT)}).getValue(),
+new java.beans.Expression($V{VISUAL_GROSS_CHART}.getXYPlot().getRenderer(),"setBaseNegativeItemLabelPosition",new Object[]{new org.jfree.chart.labels.ItemLabelPosition(org.jfree.chart.labels.ItemLabelAnchor.OUTSIDE6,org.jfree.ui.TextAnchor.TOP_CENTER)}).getValue(),new net.sf.jasperreports.charts.util.DrawChartRendererImpl($V{VISUAL_GROSS_CHART},null)}[24]]]></variableExpression>
 		</variable>
 	</subDataset>
 	<subDataset name="DS_PROD_MARGIN" uuid="fec9fd18-8d3f-4ca2-9fb0-c81013ef1862">
@@ -2393,6 +2398,17 @@ ORDER BY bpu_code]]>
 	<parameter name="IN_SCENARIO_ID" class="java.lang.Integer"/>
 	<queryString>
 		<![CDATA[SELECT
+    CASE
+        WHEN a.standard_maximum > 0
+         AND COALESCE(
+               CASE WHEN a.combined_farm_number IS NULL THEN a.benefit_after_appl_benefit_pct END,
+               a.orig_bnft_after_late_enrol_penalty, a.benefit_after_payment_cap
+             ) > a.standard_maximum
+         AND COALESCE(a.standard_benefit, a.total_benefit) =
+             ROUND(a.standard_maximum * CASE WHEN a.combined_farm_number IS NULL THEN 1
+                        ELSE COALESCE(a.applied_benefit_percent / 100, 1) END)
+        THEN a.standard_maximum
+    END applied_standard_maximum,
     a.*,
     (SELECT COUNT(*)::numeric
        FROM farms.farm_reference_scenarios r
@@ -2472,6 +2488,7 @@ FROM (
         cl.total_benefit,
         COALESCE(cl.prod_insur_deemed_benefit, 0) prod_insur_deemed_benefit,
         (cl.interim_benefit_percent * 100) interim_benefit_percent,
+        cl.benefit_after_interim_ded saved_interim_benefit,
         cl.supply_managed_commodities_adj,
         cl.benefit_before_deductions,
         cl.enh_benefit_before_deductions,
@@ -2534,6 +2551,7 @@ FROM (
         pbcpmcr.parameter_value bc_enh_pos_margin_comp_rate,
         pbcnmcr.parameter_value bc_enh_neg_margin_comp_rate,
         pplptmd.parameter_value payment_limitation_percent,
+        standard_max.parameter_value::numeric standard_maximum,
         3000000 max_benefit,
         6200000 enh_max_benefit,
         CASE
@@ -2570,6 +2588,9 @@ FROM (
         ON pbcnmcr.program_year = py.year
         AND pbcnmcr.parameter_name =
             'BC Enhanced Benefit - Negative Margin Compensation Rate Percentage'
+    LEFT JOIN farms.farm_year_configuration_params standard_max
+        ON standard_max.program_year = py.year
+        AND standard_max.parameter_name = 'AgriStability Benefit - Maximum Benefit'
     JOIN farms.farm_year_configuration_params pplptmd
         ON pplptmd.program_year = py.year
         AND pplptmd.parameter_name =
@@ -2676,6 +2697,7 @@ FROM (
 	<field name="PROD_INSUR_DEEMED_BENEFIT" class="java.math.BigDecimal">
 		<property name="com.jaspersoft.studio.field.label" value="PROD_INSUR_DEEMED_BENEFIT"/>
 	</field>
+	<field name="SAVED_INTERIM_BENEFIT" class="java.math.BigDecimal"/>
 	<field name="INTERIM_BENEFIT_PERCENT" class="java.math.BigDecimal">
 		<property name="com.jaspersoft.studio.field.label" value="INTERIM_BENEFIT_PERCENT"/>
 	</field>
@@ -2757,6 +2779,7 @@ FROM (
 	<field name="PAYMENT_LIMITATION_PERCENT" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.label" value="PAYMENT_LIMITATION_PERCENT"/>
 	</field>
+	<field name="APPLIED_STANDARD_MAXIMUM" class="java.math.BigDecimal"/>
 	<field name="MAX_BENEFIT" class="java.math.BigDecimal">
 		<property name="com.jaspersoft.studio.field.label" value="MAX_BENEFIT"/>
 	</field>
@@ -3036,7 +3059,7 @@ FROM (
 	<detail>
 		<band height="604" splitType="Immediate">
 			<componentElement>
-				<reportElement key="page-one-visual-calculation" x="0" y="0" width="572" height="604" uuid="1411fa84-823c-448c-bb78-00eb38b8cd54"/>
+				<reportElement key="page-one-visual-calculation" x="0" y="0" width="572" height="580" uuid="1411fa84-823c-448c-bb78-00eb38b8cd54"/>
 				<jr:list xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd" printOrder="Vertical">
 					<datasetRun subDataset="DS_COB_PAGE1_VISUAL" uuid="dc86fdcb-b222-4a14-b7d7-f7e901ff8c24">
 						<datasetParameter name="IN_SCENARIO_ID">
@@ -3077,6 +3100,9 @@ FROM (
 						</datasetParameter>
 						<datasetParameter name="P_BENEFIT_TOTAL">
 							<datasetParameterExpression><![CDATA[$F{BENEFIT_TOTAL}]]></datasetParameterExpression>
+						</datasetParameter>
+						<datasetParameter name="P_APPLIED_STANDARD_MAXIMUM">
+							<datasetParameterExpression><![CDATA[$F{APPLIED_STANDARD_MAXIMUM}]]></datasetParameterExpression>
 						</datasetParameter>
 						<datasetParameter name="P_STANDARD_BENEFIT">
 							<datasetParameterExpression><![CDATA[$F{STANDARD_BENEFIT}]]></datasetParameterExpression>
@@ -3125,7 +3151,7 @@ FROM (
 						</datasetParameter>
 						<connectionExpression><![CDATA[$P{REPORT_CONNECTION}]]></connectionExpression>
 					</datasetRun>
-					<jr:listContents height="604" width="572">
+					<jr:listContents height="580" width="572">
 						<rectangle radius="0">
 							<reportElement mode="Opaque" x="0" y="0" width="572" height="29" backcolor="#18447D" uuid="2568d49b-ac2e-47f0-8150-7522c4f4fc3d"/>
 							<graphicElement>
@@ -3537,7 +3563,7 @@ FROM (
 								</textElement>
 								<textFieldExpression><![CDATA[$V{VISUAL_GROSS_RATE_LABEL}]]></textFieldExpression>
 							</textField>
-<textField><reportElement key="step4-result-equals" x="218" y="136" width="10" height="24" forecolor="#0F3D70"><printWhenExpression><![CDATA[Boolean.TRUE.equals($V{VISUAL_GROSS_RECONCILES})]]></printWhenExpression></reportElement><textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Arial" size="13" isBold="true"/></textElement><textFieldExpression><![CDATA["="]]></textFieldExpression></textField>
+<textField><reportElement key="step4-result-equals" x="218" y="136" width="10" height="24" forecolor="#0F3D70"><printWhenExpression><![CDATA[$P{P_APPLIED_STANDARD_MAXIMUM} == null && Boolean.TRUE.equals($V{VISUAL_GROSS_RECONCILES})]]></printWhenExpression></reportElement><textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Arial" size="13" isBold="true"/></textElement><textFieldExpression><![CDATA["="]]></textFieldExpression></textField>
 
 							<textField isBlankWhenNull="true">
 								<reportElement key="step4-rate-warning" x="119" y="188" width="96" height="22" forecolor="#BD4C4A" uuid="64ed168d-d779-404b-8f27-45fd8f65e4da">
@@ -3572,11 +3598,11 @@ FROM (
 								<textFieldExpression><![CDATA["Program year\nmargin"]]></textFieldExpression>
 							</textField>
 							<textField isBlankWhenNull="true">
-								<reportElement x="216" y="229" width="48" height="18" forecolor="#499A6A" uuid="4453bda8-ccc9-42db-b95d-866e65c69810"/>
+								<reportElement x="198" y="229" width="68" height="18" forecolor="#499A6A" uuid="4453bda8-ccc9-42db-b95d-866e65c69810"/>
 								<textElement textAlignment="Center" verticalAlignment="Middle">
 									<font fontName="Arial" size="6.5" isBold="true"/>
 								</textElement>
-								<textFieldExpression><![CDATA[Boolean.TRUE.equals($V{VISUAL_GROSS_RECONCILES}) ? "Gross\nBenefit" : "Saved gross\nbenefit"]]></textFieldExpression>
+								<textFieldExpression><![CDATA[$P{P_APPLIED_STANDARD_MAXIMUM} != null ? "Benefit after\nmaximum applied" : Boolean.TRUE.equals($V{VISUAL_GROSS_RECONCILES}) ? "Gross\nBenefit" : "Saved gross\nbenefit"]]></textFieldExpression>
 							</textField>
 							<textField isBlankWhenNull="true">
 								<reportElement key="step4-zero-gross" x="216" y="213" width="48" height="14" forecolor="#499A6A" uuid="05892233-b16e-43f0-8d8e-7e15beb5fdc2">
@@ -3592,12 +3618,30 @@ FROM (
 								<textElement textAlignment="Center" verticalAlignment="Middle">
 									<font fontName="Arial" size="5.5" isBold="false"/>
 								</textElement>
-								<textFieldExpression><![CDATA["Gross benefit shown before deductions, offsets, overpayments, interim payment adjustments, or other recoveries."]]></textFieldExpression>
+								<textFieldExpression><![CDATA[$P{P_APPLIED_STANDARD_MAXIMUM} != null ? "Gross benefit " + new java.text.DecimalFormat("$#,##0.00").format($P{P_BENEFIT_BEFORE_DEDUCTIONS}) + " before deductions and the standard program maximum." : "Gross benefit shown before deductions, offsets, overpayments, interim payment adjustments, or other recoveries."]]></textFieldExpression>
 							</textField>
 						</frame>
 					</jr:listContents>
 				</jr:list>
 			</componentElement>
+			<staticText>
+				<reportElement key="page-one-interim-label" x="0" y="582" width="572" height="12" forecolor="#174479" uuid="855bc721-f032-45f8-98ff-56bfb2be0238">
+					<printWhenExpression><![CDATA["INT".equals($F{SCENARIO_CATEGORY_CODE})]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font fontName="Arial" size="10" isBold="true"/>
+				</textElement>
+				<text><![CDATA[Interim Calculation of Benefits]]></text>
+			</staticText>
+			<textField>
+				<reportElement key="page-one-interim-calculation" x="0" y="594" width="572" height="10" forecolor="#174479" uuid="7cc79361-6248-43c3-8abd-bc5feede9177">
+					<printWhenExpression><![CDATA["INT".equals($F{SCENARIO_CATEGORY_CODE}) && $F{INTERIM_BENEFIT_PERCENT} != null && $F{SAVED_INTERIM_BENEFIT} != null]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font fontName="Arial" size="8"/>
+				</textElement>
+				<textFieldExpression><![CDATA[java.text.MessageFormat.format("Benefit after production insurance {0,number,$#,##0.00} × {1,number,0.###}% = Interim benefit {2,number,$#,##0.00}", $F{BENEFIT_AFTER_PROD_INSUR_DED}, $F{INTERIM_BENEFIT_PERCENT}, $F{SAVED_INTERIM_BENEFIT})]]></textFieldExpression>
+			</textField>
 		</band>
 		<band height="615" splitType="Stretch">
 			<break>
