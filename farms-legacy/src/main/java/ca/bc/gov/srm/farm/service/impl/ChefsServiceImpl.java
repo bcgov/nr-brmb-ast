@@ -145,11 +145,9 @@ public class ChefsServiceImpl extends BaseService implements ChefsService {
     if (formCredentials.isConfigured()) {
       
       try {
-        logger.info(String.format("Processing %s %s submissions...", formTypeCode, formUserType));
         submissionProcessor.loadSubmissionsFromChefs();
         submissionProcessor.loadSubmissionsFromDatabase();
         submissionProcessor.processSubmissions();
-        logger.info(String.format("Processing %s %s submissions completed", formTypeCode, formUserType));
       
       } catch (Exception e) {
         if(TooManyRequestsException.findIn(e) != null) {
