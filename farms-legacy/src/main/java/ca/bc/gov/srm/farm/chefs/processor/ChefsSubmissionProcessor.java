@@ -130,7 +130,8 @@ public abstract class ChefsSubmissionProcessor<T extends ChefsResource> {
   }
 
   public void loadSubmissionsFromChefs() throws ServiceException {
-    
+    logger.info(String.format("Processing %s submissions...", formUserType));
+
     submissionItems = restDao.getResourceList(submissionsUrl, SubmissionListItemResource.class);
     
     submissionItems = submissionItems.stream()
@@ -210,6 +211,7 @@ public abstract class ChefsSubmissionProcessor<T extends ChefsResource> {
             formTypeCode, formUserType, submissionGuid), e);
       }
     }
+    logger.info("completed");
   }
 
 
