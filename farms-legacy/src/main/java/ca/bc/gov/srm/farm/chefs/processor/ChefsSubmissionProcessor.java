@@ -587,7 +587,7 @@ public abstract class ChefsSubmissionProcessor<T extends ChefsResource> {
   private String getWebADEEnvironment() {
     if(environment == null) {
       environment = configUtil.getValue(ConfigurationKeys.ENVIRONMENT_NAME);
-      logger.info("getWebADEEnvironment: " + environment);
+      logger.debug("getWebADEEnvironment: " + environment);
     }
     return environment;
   }
