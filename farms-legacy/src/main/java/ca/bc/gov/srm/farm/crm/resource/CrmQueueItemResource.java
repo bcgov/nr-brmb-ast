@@ -25,6 +25,13 @@ public class CrmQueueItemResource extends CrmResource {
 
   @JsonProperty("queueitemid")
   private String queueItemId;
+
+  @JsonProperty(value = "_queueid_value", access = JsonProperty.Access.WRITE_ONLY)
+  private String queueId;
+
+  public String getQueueId() {
+    return queueId;
+  }
   
   @JsonIgnore
   protected String activityIdParameter;

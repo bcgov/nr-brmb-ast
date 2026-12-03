@@ -255,34 +255,40 @@ public class CrmRestApiDao extends RestApiDao {
   
   public CrmTaskResource createAndGetTask(String subject, String description,
       CrmAccountResource accountResource, String queueId) throws ServiceException {
-    
-    String accountId = null;
-    if(accountResource != null) {
-      accountId = accountResource.getAccountid();
+    CrmTaskResource task = newTask(null, subject, description, accountResource);
+    CrmTaskResource createdTask = post(task, crmConfig.getTaskUrl(), CrmConstants.HEADER_ENTITY_URL);
+    if (queueId != null) {
+      ensureTaskQueued(createdTask.getActivityId(), queueId);
     }
-    
+    return createdTask;
+  }
+
+  public void createTask(String taskId, String subject, String description, CrmAccountResource account)
+      throws ServiceException {
+    post(newTask(taskId, subject, description, account), crmConfig.getTaskUrl());
+  }
+
+  private CrmTaskResource newTask(String taskId, String subject, String description, CrmAccountResource account) {
     CrmTaskResource task = new CrmTaskResource();
-    task.setAccountIdParameter(accountId);
+    task.setActivityId(taskId);
+    task.setAccountIdParameter(account == null ? null : account.getAccountid());
     task.setSubject(subject);
     task.setDescription(description);
-    
-    CrmTaskResource createdTask = post(task, crmConfig.getTaskUrl(), CrmConstants.HEADER_ENTITY_URL);
-    
-    if (queueId != null) {
-      // Generic tasks may have no queue item yet. Route existing items, or add the new task to its queue.
-      String taskId = createdTask.getActivityId();
-      CrmQueueItemResource queueItem = getQueueItemByTaskId(taskId);
-      if (queueItem == null) {
-        queueItem = new CrmQueueItemResource();
-        queueItem.setActivityIdParameter(taskId);
-        queueItem.setQueueIdParameter(queueId);
-        post(queueItem, crmConfig.getQueueItemUrl());
-      } else {
-        routeQueueItem(queueId, queueItem);
-      }
+    return task;
+  }
+
+  public void ensureTaskQueued(String taskId, String queueId) throws ServiceException {
+    CrmQueueItemResource item = getQueueItemByTaskId(taskId);
+    if (item == null) {
+      item = new CrmQueueItemResource();
+      // Queue items have their own primary key. Reuse the task GUID for concurrent create attempts.
+      item.setQueueItemId(taskId);
+      item.setActivityIdParameter(taskId);
+      item.setQueueIdParameter(queueId);
+      post(item, crmConfig.getQueueItemUrl());
+    } else if (!queueId.equalsIgnoreCase(item.getQueueId())) {
+      routeQueueItem(queueId, item);
     }
-    
-    return createdTask;
   }
   
   public CrmCoverageTaskResource createValidCoverageTask(CrmCoverageTaskResource task, String queueId) throws ServiceException {

@@ -22,6 +22,7 @@ import ca.bc.gov.srm.farm.chefs.forms.CoverageFormConstants;
 import ca.bc.gov.srm.farm.chefs.forms.InterimFormConstants;
 import ca.bc.gov.srm.farm.chefs.forms.NolFormConstants;
 import ca.bc.gov.srm.farm.chefs.forms.NppFormConstants;
+import ca.bc.gov.srm.farm.chefs.forms.OptOutFormConstants;
 import ca.bc.gov.srm.farm.chefs.forms.StatementAFormConstants;
 import ca.bc.gov.srm.farm.chefs.forms.StatementAIndividualsFormConstants;
 import ca.bc.gov.srm.farm.chefs.forms.SupplementalFormConstants;
@@ -128,6 +129,10 @@ public class ChefsSearchAction extends SecureAction {
       break;
     case ChefsFormTypeCodes.SUPP:
       cdogsTemplate = new CdogsTemplate(SupplementalFormConstants.FORM_SHORT_NAME, cdogsConfig.getSupplementalTemplateGuid());
+      templates.add(cdogsTemplate);
+      break;
+    case ChefsFormTypeCodes.OPT_OUT:
+      cdogsTemplate = new CdogsTemplate(OptOutFormConstants.FORM_SHORT_NAME, cdogsConfig.getOptOutTemplateGuid());
       templates.add(cdogsTemplate);
       break;
     }
