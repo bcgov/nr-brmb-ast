@@ -109,6 +109,7 @@ public final class ChefsAgent implements NotificationListener {
         connection.commit();
       } catch (Exception ex) {
         rollbackConnection(connection);
+        throw ex;
       }
     } catch (Exception e) {
     	if(isDuringBusinessHours()) {
@@ -223,7 +224,7 @@ public final class ChefsAgent implements NotificationListener {
   private static boolean isDuringBusinessHours() {
   	ConfigurationUtility cu = ConfigurationUtility.getInstance();
     String startTimeStr = cu.getValue(ConfigurationKeys.BUSINESS_START_TIME);
-    String endTimeStr = cu.getValue(ConfigurationKeys.BUSINESS_START_TIME);
+    String endTimeStr = cu.getValue(ConfigurationKeys.BUSINESS_END_TIME);
     
     Date now = new Date();
     Date startTime = DateUtils.setTime(now, startTimeStr);
