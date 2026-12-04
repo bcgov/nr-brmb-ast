@@ -383,8 +383,9 @@ still match (the 02_dml scripts change nothing on PROD data).
      python3 -c 'import json,sys; t=sys.stdin.read(); print(len(json.loads(t)["codes"]), "codes returned") if t else print("empty response")'
    unset id token
    ```
-   If sign-in fails, only Microsoft's error code is shown. Don't print its full error text, which can repeat the
-   values sent to it.
+   If sign-in fails, only Microsoft's error code is shown. If you display the full error text to troubleshoot,
+   check it before sharing it (in a ticket, a chat or with an AI), because it can repeat the client ID and secret
+   settings sent to it.
 5. **After the final load, enable the CHEFS and FIFO (benefit triage) agents.** Not for dry runs: the agents work
    against the real CHEFS and CRM. Check first that the Oracle PROD app (MAL_FARM) is still shut down (step 4).
    1. In GitHub, **Settings** > **Environments** > **PROD** > **Environment variables**, set both of these to `true`:
