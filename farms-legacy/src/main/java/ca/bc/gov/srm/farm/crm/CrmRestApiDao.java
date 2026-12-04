@@ -278,6 +278,7 @@ public class CrmRestApiDao extends RestApiDao {
   }
 
   public void ensureTaskQueued(String taskId, String queueId) throws ServiceException {
+    // CORE may have accepted the previous queue request even if its response was lost.
     CrmQueueItemResource item = getQueueItemByTaskId(taskId);
     if (item == null) {
       item = new CrmQueueItemResource();

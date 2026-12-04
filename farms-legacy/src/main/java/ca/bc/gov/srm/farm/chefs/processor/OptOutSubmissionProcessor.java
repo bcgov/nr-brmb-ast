@@ -123,9 +123,11 @@ public class OptOutSubmissionProcessor extends ChefsSubmissionProcessor<OptOutSu
               + ChefsConstants.URL_VIEW_CHEFS_SUBMISSION_FORM + guid;
           crmDao.createTask(taskId, subject, description, account);
         }
+        // Persist the task before queueing so a retry can resume with the same activity.
         record.setMainTaskGuid(taskId);
         createOrUpdateSubmission(record);
       }
+      // A saved task ID can belong to a task that still needs to be queued.
       crmDao.ensureTaskQueued(taskId, queue.getQueueId());
     }
 
