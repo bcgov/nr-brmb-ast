@@ -4,7 +4,11 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -39,6 +43,9 @@ public class ImportController extends CommonController {
 
     @Autowired
     private ImportCRAService importCRAService;
+
+    @Value("${spring.cloud.azure.active-directory.credential.client-id}")
+    private String apiClientId;
 
     @Autowired
     private ImportFMVService importFMVService;
@@ -127,18 +134,19 @@ public class ImportController extends CommonController {
     @PostMapping("/cra/{fileName}")
     public ResponseEntity<Void> importCRA(
             @PathVariable String fileName,
-            @RequestBody byte[] fileContent) {
+            @RequestBody byte[] fileContent,
+            @AuthenticationPrincipal Jwt token) {
         log.debug(" >> importCRA");
 
+        String userId = craSubmitter(token);
         try {
             // Call the service layer to handle the import
             ImportVersionEntity importVersionDto = importService.createImportVersion(
                     ImportClassCodes.CRA, ImportStateCodes.SCHEDULED_FOR_STAGING, ImportClassCodes.CRA_DESCRIPTION,
-                    fileName, fileContent, "UserId");
+                    fileName, fileContent, userId);
 
             Long importVersionId = importVersionDto.getImportVersionId();
             InputStream inputStream = new ByteArrayInputStream(fileContent);
-            String userId = "UserId";
             if (!importCRAService.importCSV(importVersionId, inputStream, userId)) {
                 log.error("CRA staging failed for import version {}. See staging audit information for details.",
                         importVersionId);
@@ -152,5 +160,21 @@ public class ImportController extends CommonController {
             log.error(" ### RuntimeException while importing CRA", e);
             return internalServerError();
         }
+    }
+
+    private String craSubmitter(Jwt token) {
+        // Keep existing imports working when the caller has no delegated user identity.
+        if (token == null || token.getAudience() == null
+                || !(token.getAudience().contains(apiClientId) || token.getAudience().contains("api://" + apiClientId))
+                || !StringUtils.hasText(token.getClaimAsString("scp"))) {
+            return "UserId";
+        }
+
+        String email = token.getClaimAsString("email");
+        if (!StringUtils.hasText(email)) {
+            email = token.getClaimAsString("upn");
+        }
+        return email != null && email.length() <= 256 && email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")
+                ? email : "UserId";
     }
 }
