@@ -44,7 +44,7 @@ public class ImportController extends CommonController {
     @Autowired
     private ImportCRAService importCRAService;
 
-    @Value("${spring.cloud.azure.active-directory.credential.client-id}")
+    @Value("${CLIENT_ID:}")
     private String apiClientId;
 
     @Autowired
@@ -164,7 +164,7 @@ public class ImportController extends CommonController {
 
     private String craSubmitter(Jwt token) {
         // Keep existing imports working when the caller has no delegated user identity.
-        if (token == null || token.getAudience() == null
+        if (token == null || !StringUtils.hasText(apiClientId) || token.getAudience() == null
                 || !(token.getAudience().contains(apiClientId) || token.getAudience().contains("api://" + apiClientId))
                 || !StringUtils.hasText(token.getClaimAsString("scp"))) {
             return "UserId";

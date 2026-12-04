@@ -57,6 +57,12 @@ class CraImportControllerTest {
         verifyImport(token().audience(List.of("other")).claim("scp", "import").claim("email", EMAIL).build(), "UserId");
     }
 
+    @Test
+    void keepsExistingAttributionWhenApiClientIdIsMissing() {
+        ReflectionTestUtils.setField(controller, "apiClientId", "");
+        verifyImport(token().audience(List.of("api://")).claim("scp", "import").claim("email", EMAIL).build(), "UserId");
+    }
+
     private void verifyImport(Jwt jwt, String expectedUser) {
         when(imports.createImportVersion(eq("CRA"), any(), any(), eq("cra.zip"), eq(zip), eq(expectedUser)))
                 .thenReturn(ImportVersionEntity.builder().importVersionId(42L).build());
