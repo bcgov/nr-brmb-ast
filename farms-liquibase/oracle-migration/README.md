@@ -101,8 +101,8 @@ only: each step also takes time to review the result, decide, and start the next
   SOURCE_TYPE=""
   ```
 - **`ora2pg.conf`** (`~/farmsprod/ora2pg/migprod/config/ora2pg.conf`, not in git): fill in the placeholders in the
-  copy of `ora2pg.conf.example`. Keep **`DROP_FKEY 0`**. Never print the file whole. Use
-  `grep -vi pwd config/ora2pg.conf`.
+  copy of `ora2pg.conf.example`. Keep **`DROP_FKEY 0`**. If using AI, instruct it never to print the file whole.
+  `grep -vi pwd config/ora2pg.conf` prints it without the lines containing `pwd`, which hides the password settings.
 - **Python, in both Windows and WSL.** They are separate installations.
   - Windows: install Python, then `python -m pip install psycopg2-binary`. It runs `gen_drop_script.py`,
     `check_empty.py`, `validate_structure.py` and `validate_sequences.py`, from PowerShell.
@@ -385,7 +385,21 @@ still match (the 02_dml scripts change nothing on PROD data).
    ```
    If sign-in fails, only Microsoft's error code is shown. Don't print its full error text, which can repeat the
    values sent to it.
-5. **After the final load, set `max_wal_size` back to 64MB.** It was set to 1GB directly on the cluster for
+5. **After the final load, enable the CHEFS and FIFO (benefit triage) agents.** Not for dry runs: the agents work
+   against the real CHEFS and CRM. Check first that the Oracle PROD app (MAL_FARM) is still shut down (step 4).
+   1. In GitHub, **Settings** > **Environments** > **PROD** > **Environment variables**, set both of these to `true`:
+      - `BENEFIT_TRIAGE_AGENT_ENABLED` (FIFO in webade preferences)
+      - `CHEFS_AGENT_ENABLED`
+   2. GitHub Actions > **openshift deploy** > Run workflow: `MICROSERVICE_NAME=farms-legacy`,
+      `ENVIRONMENT_NAME=prod`, `TAG` = the version that is already live.
+   3. Restart the pod. The deploy alone doesn't make the app read the changed values. `farms-legacy` is down
+      while it restarts. In WSL, logged in with `oc`:
+      ```bash
+      oc rollout restart deployment/farms-legacy-deployment-prod -n e980f4-prod
+      oc rollout status deployment/farms-legacy-deployment-prod -n e980f4-prod --timeout=10m
+      ```
+   4. Check the `farms-legacy` logs to see that both agents run without errors.
+6. **After the final load, set `max_wal_size` back to 64MB.** It was set to 1GB directly on the cluster for
    the loads (see [Preparation](#preparation)). A DB deploy does **not** put it back, because the chart's value
    hasn't changed. In WSL, logged in with `oc`:
    ```bash
@@ -469,7 +483,6 @@ Applies to every load into farmsprod, dry run or real. Figures are as of 2026-11
 
 ## Gotchas learned in the dry runs
 - Roles are cluster-wide. A wipe doesn't remove them, so any changeset that creates a role must be rerunnable.
-- Never print `ora2pg.conf` whole or paste passwords into chat.
 - The `proxy_farms_rest` role is what farms-api and farms-legacy connect as. `app_farms` is for migration
   tooling and has a different password in each environment.
 - Dev, test and dlvr cannot take this changelog with `liquibase update` until their history is reconciled.
