@@ -48,6 +48,8 @@ class ScenarioBenefitControllerTest {
         ScenarioBenefitEntity entity = new ScenarioBenefitEntity();
         entity.setPin(1234567);
         entity.setProgramYear(2024);
+        entity.setBenefitMax(new BigDecimal("3000000"));
+        entity.setEnhancedBenenfitMax(new BigDecimal("6200000"));
         entity.setScenarioCategoryCode("INT");
         entity.setProgramYearMargin(new BigDecimal("-45000.75"));
         entity.setReferenceMargin(new BigDecimal("125000.25"));
@@ -68,6 +70,8 @@ class ScenarioBenefitControllerTest {
         JsonNode row = rows.get(0);
         assertEquals(1234567, row.required("pin").intValue());
         assertEquals(2024, row.required("programYear").intValue());
+        assertEquals(3000000, row.required("benefitMax").decimalValue().intValueExact());
+        assertEquals(6200000, row.required("enhancedBenenfitMax").decimalValue().intValueExact());
         assertEquals("INT", row.required("scenarioCategoryCode").textValue());
         assertEquals(-45000.75, row.required("programYearMargin").doubleValue());
         assertEquals(125000.25, row.required("referenceMargin").doubleValue());

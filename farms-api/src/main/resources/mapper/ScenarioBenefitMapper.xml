@@ -5,6 +5,8 @@
     <select id="fetchScenarioBenefits" resultType="ca.bc.gov.farms.data.entities.ScenarioBenefitEntity">
         SELECT ac.participant_pin AS pin,
                py.year AS program_year,
+               caps.benefit_max,
+               caps.enhanced_benenfit_max,
                cl.program_year_margin,
                cl.adjusted_reference_margin AS reference_margin,
                sc.scenario_category_code,
@@ -40,6 +42,14 @@
           JOIN farms.farm_agristability_scenarios sc ON sc.program_year_version_id = pyv.program_year_version_id
           JOIN farms.farm_agristability_claims cl ON cl.agristability_scenario_id = sc.agristability_scenario_id
           JOIN farms.farm_scenario_category_codes scat ON scat.scenario_category_code = sc.scenario_category_code
+          CROSS JOIN (
+              SELECT CAST(NULLIF(MAX(parameter_value) FILTER (WHERE parameter_name = 'AgriStability Benefit - Maximum Benefit'), '') AS numeric) AS benefit_max,
+                     CASE WHEN MAX(parameter_value) FILTER (WHERE parameter_name = 'BC Enhanced Benefit - Enabled') = 'Y'
+                          THEN CAST(NULLIF(MAX(parameter_value) FILTER (WHERE parameter_name = 'BC Enhanced Benefit - Maximum Benefit'), '') AS numeric)
+                     END AS enhanced_benenfit_max
+                FROM farms.farm_year_configuration_params
+               WHERE program_year = #{programYear}
+          ) caps
          WHERE ac.participant_pin = #{participantPin}
            AND py.year = #{programYear}
            AND sc.scenario_number = #{scenarioNumber}
