@@ -16,6 +16,7 @@ import static ca.bc.gov.srm.farm.chefs.forms.ChefsFormConstants.*;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.util.Base64;
 import java.util.List;
@@ -102,23 +103,32 @@ public class OptOutSubmissionProcessor extends ChefsSubmissionProcessor<OptOutSu
     }
 
     // External submissions go to the Opt Out queue for staff follow-up.
-    if (!FIELD_VALUE_ORIGIN_INTERNAL.equals(data.getOrigin()) && record.getMainTaskGuid() == null) {
+    if (!FIELD_VALUE_ORIGIN_INTERNAL.equals(data.getOrigin())) {
       String queueName = configUtil.getValue(ConfigurationKeys.CRM_QUEUES_OPT_OUT);
       CrmQueueResource queue = crmDao.getQueueByName(queueName);
       if (queue == null) {
         throw new ServiceException("Opt Out queue was not found: " + queueName);
       }
 
-      String kind = "deathOfParticipant".equals(data.getReasonForCancelling()) ? "DOP" : "OPT OUT";
-      String subject = String.format("%s %s %s", data.getYear(), kind, data.getParticipantPin());
-      String details = data.getPleaseDescribeTheSpecificReasonForCancelling();
-      String reason = data.getCancellationReasonLabel() + (nonBlank(details) ? "\n" + details.trim() : "");
-      String description = reason + "\n" + configUtil.getValue(ConfigurationKeys.CHEFS_UI_URL)
-          + ChefsConstants.URL_VIEW_CHEFS_SUBMISSION_FORM + guid;
-      CrmTaskResource task = crmDao.createAndGetTask(subject, description, account, queue.getQueueId());
-      // Save the task ID now so a PDF filing failure can be retried without creating another task.
-      record.setMainTaskGuid(task.getActivityId());
-      createOrUpdateSubmission(record);
+      String taskId = record.getMainTaskGuid();
+      if (taskId == null) {
+        // The same request uses the same CORE primary key even if the create response is lost.
+        taskId = UUID.nameUUIDFromBytes(("farms-opt-out-task:" + guid).getBytes(StandardCharsets.UTF_8)).toString();
+        if (crmDao.getTask(taskId) == null) {
+          String kind = "deathOfParticipant".equals(data.getReasonForCancelling()) ? "DOP" : "OPT OUT";
+          String subject = String.format("%s %s %s", data.getYear(), kind, data.getParticipantPin());
+          String details = data.getPleaseDescribeTheSpecificReasonForCancelling();
+          String reason = data.getCancellationReasonLabel() + (nonBlank(details) ? "\n" + details.trim() : "");
+          String description = reason + "\n" + configUtil.getValue(ConfigurationKeys.CHEFS_UI_URL)
+              + ChefsConstants.URL_VIEW_CHEFS_SUBMISSION_FORM + guid;
+          crmDao.createTask(taskId, subject, description, account);
+        }
+        // Persist the task before queueing so a retry can resume with the same activity.
+        record.setMainTaskGuid(taskId);
+        createOrUpdateSubmission(record);
+      }
+      // A saved task ID can belong to a task that still needs to be queued.
+      crmDao.ensureTaskQueued(taskId, queue.getQueueId());
     }
 
     // File the PDF on the participant's CORE account for both internal and external submissions.

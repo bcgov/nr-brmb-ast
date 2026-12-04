@@ -37,6 +37,7 @@ public class CrmTaskResource extends CrmResource {
    *  This is the Task's Primary Key
    */
   @JsonProperty("activityid")
+  @JsonInclude(Include.NON_NULL)
   private String activityId;
   
   @JsonProperty("_regardingobjectid_value")

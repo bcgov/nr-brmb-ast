@@ -4,12 +4,16 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.math.BigDecimal;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
@@ -36,7 +40,10 @@ import ca.bc.gov.srm.farm.chefs.resource.coverage.CoverageSubmissionDataResource
 import ca.bc.gov.srm.farm.chefs.resource.interim.InterimSubmissionDataResource;
 import ca.bc.gov.srm.farm.chefs.resource.nol.NolSubmissionDataResource;
 import ca.bc.gov.srm.farm.chefs.resource.npp.NppSubmissionDataResource;
+import ca.bc.gov.srm.farm.chefs.resource.optOut.OptOutSubmissionDataResource;
+import ca.bc.gov.srm.farm.chefs.resource.statementA.StatementAIndividualsSubmissionDataResource;
 import ca.bc.gov.srm.farm.chefs.resource.statementA.StatementASubmissionDataResource;
+import ca.bc.gov.srm.farm.chefs.resource.submission.LabelValue;
 import ca.bc.gov.srm.farm.chefs.resource.submission.SubmissionParentResource;
 import ca.bc.gov.srm.farm.chefs.resource.submission.SubmissionResource;
 import ca.bc.gov.srm.farm.chefs.resource.submission.SubmissionWrapperResource;
@@ -188,6 +195,11 @@ public class CdogsRestApiTest {
       fail("Unexpected Exception");
     }
     assertEquals("OK", response);
+
+    assertAll("Opt Out and Statement A Individuals templates",
+        () -> assertEquals("OK", cdogsDao.checkTemplateCache(cdogsConfig.getOptOutTemplateGuid()), "Opt Out"),
+        () -> assertEquals("OK", cdogsDao.checkTemplateCache(cdogsConfig.getStatementAIndividualsTemplateGuid()),
+            "Statement A Individuals"));
   }
 
   @Test
@@ -1104,6 +1116,51 @@ public class CdogsRestApiTest {
     } catch (IOException | ServiceException e) {
       e.printStackTrace();
       fail("Unexpected Exception");
+    }
+  }
+
+  @Test
+  public void generatePdfFromOptOutTemplateGuidTest() throws IOException, ServiceException {
+    OptOutSubmissionDataResource data = new OptOutSubmissionDataResource();
+    data.setParticipantName("Sample Opt Out Participant");
+    data.setAgriStabilityAgriInvestPin(new BigDecimal("12345678"));
+    data.setIWouldLikeToOptOutOfAgriStabilityForFollowingProgramYear("2027");
+    data.setFarmType(new LabelValue("Individual", "individual"));
+    data.setProvinceTerritoryOfMainFarmstead("British Columbia");
+    data.setReasonForCancelling("noLongerFarming");
+    SubmissionResource<OptOutSubmissionDataResource> submission = new SubmissionResource<>();
+    submission.setData(data);
+    SubmissionParentResource<OptOutSubmissionDataResource> metadata = new SubmissionParentResource<>();
+    metadata.setConfirmationId("TEST0001");
+    metadata.setSubmission(submission);
+
+    try (InputStream pdf = ServiceFactory.getCdogsService().renderOptOutForm(metadata, data.optOutPdfFilename())) {
+      assertPdfContains(pdf, "Cancel Participation (Opt Out)", "Sample Opt Out Participant", "12345678", "TEST0001");
+    }
+  }
+
+  @Test
+  public void generatePdfFromStatementAIndividualsTemplateGuidTest() throws IOException, ServiceException {
+    ObjectMapper mapper = new ObjectMapper();
+    StatementAIndividualsSubmissionDataResource data;
+    try (InputStream fixture = getClass().getResourceAsStream("/chefs/statement-a-individuals-test-1.json")) {
+      assertNotNull(fixture, "Statement A Individuals fixture");
+      data = mapper.readValue(fixture, StatementAIndividualsSubmissionDataResource.class);
+    }
+    CdogsTemplateDataResource request = new CdogsTemplateDataResource(data, "2024_Statement_A_Individuals_Test.pdf");
+    try (InputStream pdf = cdogsDao.generateInputStreamFromTemplateGuid(
+        cdogsConfig.getStatementAIndividualsTemplateGuid(), mapper.writeValueAsString(request))) {
+      assertPdfContains(pdf, "Statement A Individuals Form", "Alex Farmer", "1234567");
+    }
+  }
+
+  private void assertPdfContains(InputStream pdf, String... expectedText) throws IOException {
+    try (PDDocument document = PDDocument.load(pdf)) {
+      assertTrue(document.getNumberOfPages() > 0, "Expected a PDF with pages");
+      String text = new PDFTextStripper().getText(document).replaceAll("\\s+", " ");
+      for (String expected : expectedText) {
+        assertTrue(text.contains(expected), "Expected PDF text: " + expected);
+      }
     }
   }
 
