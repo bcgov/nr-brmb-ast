@@ -164,9 +164,17 @@ public class ImportController extends CommonController {
 
     private String craSubmitter(Jwt token) {
         // Keep existing imports working when the caller has no delegated user identity.
-        if (token == null || !StringUtils.hasText(apiClientId) || token.getAudience() == null
-                || !(token.getAudience().contains(apiClientId) || token.getAudience().contains("api://" + apiClientId))
-                || !StringUtils.hasText(token.getClaimAsString("scp"))) {
+        if (token == null) {
+            log.info("CRA import submitter unavailable: no JWT principal");
+            return "UserId";
+        }
+        if (!StringUtils.hasText(apiClientId) || token.getAudience() == null
+                || !(token.getAudience().contains(apiClientId) || token.getAudience().contains("api://" + apiClientId))) {
+            log.info("CRA import submitter unavailable: FARMS API audience not verified");
+            return "UserId";
+        }
+        if (!StringUtils.hasText(token.getClaimAsString("scp"))) {
+            log.info("CRA import submitter unavailable: JWT has no delegated scopes");
             return "UserId";
         }
 
@@ -174,7 +182,13 @@ public class ImportController extends CommonController {
         if (!StringUtils.hasText(email)) {
             email = token.getClaimAsString("upn");
         }
-        return email != null && email.length() <= 256 && email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")
-                ? email : "UserId";
+        if (email != null && email.length() <= 256 && email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")) {
+            return email;
+        }
+        log.info("CRA import submitter unavailable: no usable email or UPN claim (email claim present: {}, "
+                + "UPN claim present: {}, unique_name claim present: {}, preferred_username claim present: {})",
+                token.hasClaim("email"), token.hasClaim("upn"), token.hasClaim("unique_name"),
+                token.hasClaim("preferred_username"));
+        return "UserId";
     }
 }
