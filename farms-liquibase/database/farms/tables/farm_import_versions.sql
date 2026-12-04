@@ -1,6 +1,6 @@
 CREATE TABLE farms.farm_import_versions (
 	import_version_id bigint NOT NULL,
-	imported_by_user varchar(30),
+	imported_by_user varchar(256),
 	description varchar(2000),
 	import_control_file_date timestamp(0),
 	import_control_file_info varchar(4000),

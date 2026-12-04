@@ -4,6 +4,11 @@
             "include": {
                 "file": "releases/01_00_xx/01_00_00/00/release.json"
             }
+        },
+        {
+            "include": {
+                "file": "releases/01_00_xx/01_00_01/00/cra_import_submitter.sql"
+            }
         }
     ]
 }
