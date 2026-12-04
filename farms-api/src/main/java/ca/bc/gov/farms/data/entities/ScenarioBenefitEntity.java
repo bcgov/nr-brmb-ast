@@ -15,6 +15,8 @@ public class ScenarioBenefitEntity {
     private BigDecimal benefitBeforeDeductions;
     private BigDecimal benefitAfterProdInsDeduction;
     private BigDecimal wholeFarmBenefit;
+    private BigDecimal benefitMax;
+    private BigDecimal enhancedBenenfitMax;
     private BigDecimal deemedPiDeduction;
     private BigDecimal combinedPercent;
     private BigDecimal benefitAfterCombinedPercent;
