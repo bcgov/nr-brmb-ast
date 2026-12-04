@@ -54,10 +54,10 @@ public class ChefsSearchAction extends SecureAction {
     formTypes.add(new CodeListView(ChefsFormTypeCodes.INTERIM, "Interim"));
     formTypes.add(new CodeListView(ChefsFormTypeCodes.NOL, ChefsFormTypeCodes.NOL));
     formTypes.add(new CodeListView(ChefsFormTypeCodes.NPP, ChefsFormTypeCodes.NPP));
+    formTypes.add(new CodeListView(ChefsFormTypeCodes.OPT_OUT, "Opt Out"));
     formTypes.add(new CodeListView(ChefsFormTypeCodes.STA, "Statement A - Corporations"));
     formTypes.add(new CodeListView(ChefsFormTypeCodes.STA_IND, "Statement A - Individuals"));
     formTypes.add(new CodeListView(ChefsFormTypeCodes.SUPP, "Supplemental"));
-    formTypes.add(new CodeListView(ChefsFormTypeCodes.OPT_OUT, "Opt Out"));
     form.setFormTypes(formTypes);
     
     String formType = form.getFormType();
