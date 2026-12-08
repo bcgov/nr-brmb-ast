@@ -22,7 +22,7 @@ public class ScenarioBenefitRsrc extends BaseResource {
     private BigDecimal benefitAfterProdInsDeduction;
     private BigDecimal wholeFarmBenefit;
     private BigDecimal benefitMax;
-    private BigDecimal enhancedBenenfitMax;
+    private BigDecimal enhancedBenefitMax;
     private BigDecimal deemedPiDeduction;
     private BigDecimal combinedPercent;
     private BigDecimal benefitAfterCombinedPercent;
