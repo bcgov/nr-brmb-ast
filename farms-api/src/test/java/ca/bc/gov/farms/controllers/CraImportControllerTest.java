@@ -82,6 +82,13 @@ class CraImportControllerTest {
                 EMAIL + ",other@example.com", "UserId");
     }
 
+    @Test
+    void ignoresWorkflowAddressWithoutDomainSuffix() {
+        ReflectionTestUtils.setField(controller, "craWorkflowPrincipalId", "workflow");
+        verifyImport(token().claim("appid", "farms").claim("oid", "workflow").build(),
+                "uploader@example.", "UserId");
+    }
+
     private void verifyImport(Jwt jwt, String expectedUser) {
         verifyImport(jwt, null, expectedUser);
     }

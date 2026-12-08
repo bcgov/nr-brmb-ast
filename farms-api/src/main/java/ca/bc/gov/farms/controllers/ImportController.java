@@ -143,6 +143,7 @@ public class ImportController extends CommonController {
             @RequestHeader(name = "X-Imported-By", required = false) String workflowSubmitter) {
         log.debug(" >> importCRA");
 
+        // Use the same submitter for the job record and its staging and processing audit entries.
         String userId = craSubmitter(token, workflowSubmitter);
         try {
             // Call the service layer to handle the import
@@ -168,6 +169,7 @@ public class ImportController extends CommonController {
     }
 
     private String craSubmitter(Jwt token, String workflowSubmitter) {
+        // Keep existing CRA callers working when the request cannot be attributed to a person.
         if (token == null) {
             log.info("CRA import submitter unavailable: no JWT principal");
             return "UserId";
@@ -178,7 +180,8 @@ public class ImportController extends CommonController {
             return "UserId";
         }
         if (!StringUtils.hasText(token.getClaimAsString("scp"))) {
-            // Only the approved Entra service principal may forward the SharePoint runner's identity.
+            // The app-only Power Automate connection forwards the SharePoint trigger's user email.
+            // Trust the header only when the signed token matches the configured Entra application and principal.
             if (StringUtils.hasText(craWorkflowPrincipalId)
                     && craWorkflowPrincipalId.equals(token.getClaimAsString("oid"))
                     && apiClientId.equals(token.getClaimAsString("appid"))
@@ -189,6 +192,7 @@ public class ImportController extends CommonController {
             return "UserId";
         }
 
+        // Delegated callers use their signed user claims and cannot override them with the header.
         String email = token.getClaimAsString("email");
         if (!StringUtils.hasText(email)) {
             email = token.getClaimAsString("upn");
@@ -204,6 +208,26 @@ public class ImportController extends CommonController {
     }
 
     private boolean isSubmitterEmail(String email) {
-        return email != null && email.length() <= 256 && email.matches("[^\\s@,]+@[^\\s@,]+\\.[^\\s@,]+");
+        // Match the column width and accept only one address using linear scans.
+        if (email == null || email.length() > 256) {
+            return false;
+        }
+
+        int at = email.indexOf('@');
+        if (at < 1 || email.indexOf('@', at + 1) >= 0) {
+            return false;
+        }
+        int domainDot = email.indexOf('.', at + 2);
+        if (domainDot < 0 || domainDot == email.length() - 1) {
+            return false;
+        }
+
+        for (int index = 0; index < email.length(); index++) {
+            char character = email.charAt(index);
+            if (character == ',' || Character.isWhitespace(character) || Character.isISOControl(character)) {
+                return false;
+            }
+        }
+        return true;
     }
 }
