@@ -15,6 +15,7 @@
 	<style name="InventoryUsedHeader" mode="Opaque" backcolor="#18447D"/>
 	<style name="InventoryUsedRow" mode="Opaque" backcolor="#FFFFFF"/>
 	<subDataset name="DS_COB_PAGE1_VISUAL" uuid="8d9b4ca4-ec3e-41a8-a0aa-56229f3da985">
+		<parameter name="P_SCENARIO_CATEGORY_CODE" class="java.lang.String"/>
 		<parameter name="IN_SCENARIO_ID" class="java.lang.Integer"/>
 		<parameter name="P_YEAR" class="java.math.BigDecimal"/>
 		<parameter name="P_ADJUSTED_REFERENCE_MARGIN" class="java.math.BigDecimal"/>
@@ -2995,7 +2996,7 @@ FROM (
 				<textElement textAlignment="Center" verticalAlignment="Middle">
 					<font fontName="Arial" size="8"/>
 				</textElement>
-				<text><![CDATA[BC Ministry of Agriculture and Food
+				<text><![CDATA[BC Ministry of Agriculture
 ]]></text>
 			</staticText>
 			<textField>
@@ -3062,6 +3063,9 @@ FROM (
 				<reportElement key="page-one-visual-calculation" x="0" y="0" width="572" height="580" uuid="1411fa84-823c-448c-bb78-00eb38b8cd54"/>
 				<jr:list xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd" printOrder="Vertical">
 					<datasetRun subDataset="DS_COB_PAGE1_VISUAL" uuid="dc86fdcb-b222-4a14-b7d7-f7e901ff8c24">
+						<datasetParameter name="P_SCENARIO_CATEGORY_CODE">
+							<datasetParameterExpression><![CDATA[$F{SCENARIO_CATEGORY_CODE}]]></datasetParameterExpression>
+						</datasetParameter>
 						<datasetParameter name="IN_SCENARIO_ID">
 							<datasetParameterExpression><![CDATA[$P{IN_SCENARIO_ID}]]></datasetParameterExpression>
 						</datasetParameter>
@@ -3468,10 +3472,10 @@ FROM (
 							</rectangle>
 							<textField isBlankWhenNull="true">
 								<reportElement x="15" y="27" width="238" height="27" forecolor="#17364D" uuid="513456bc-848b-4f9e-a0ac-12d7eab35a09"/>
-								<textElement textAlignment="Center" verticalAlignment="Middle">
+								<textElement textAlignment="Center" verticalAlignment="Middle" markup="styled">
 									<font fontName="Arial" size="8.5" isBold="true"/>
 								</textElement>
-								<textFieldExpression><![CDATA["AgriStability Gross Benefit Calculation"]]></textFieldExpression>
+								<textFieldExpression><![CDATA["INT".equals($P{P_SCENARIO_CATEGORY_CODE}) ? "<style size=\"10\" forecolor=\"#174479\" isBold=\"true\">AgriStability Estimated Gross Benefit Calculation</style>" : "AgriStability Gross Benefit Calculation"]]></textFieldExpression>
 							</textField>
 							<image scaleImage="FillFrame" isUsingCache="false">
 								<reportElement key="visual-step-4-chart" x="8" y="62" width="258" height="168" uuid="0484214e-ba40-42cb-892b-8276fa91d7bd"/>
@@ -3633,15 +3637,6 @@ FROM (
 				</textElement>
 				<text><![CDATA[Interim Calculation of Benefits]]></text>
 			</staticText>
-			<textField>
-				<reportElement key="page-one-interim-calculation" x="0" y="594" width="572" height="10" forecolor="#174479" uuid="7cc79361-6248-43c3-8abd-bc5feede9177">
-					<printWhenExpression><![CDATA["INT".equals($F{SCENARIO_CATEGORY_CODE}) && $F{INTERIM_BENEFIT_PERCENT} != null && $F{SAVED_INTERIM_BENEFIT} != null]]></printWhenExpression>
-				</reportElement>
-				<textElement textAlignment="Center" verticalAlignment="Middle">
-					<font fontName="Arial" size="8"/>
-				</textElement>
-				<textFieldExpression><![CDATA[java.text.MessageFormat.format("Benefit after production insurance {0,number,$#,##0.00} × {1,number,0.###}% = Interim benefit {2,number,$#,##0.00}", $F{BENEFIT_AFTER_PROD_INSUR_DED}, $F{INTERIM_BENEFIT_PERCENT}, $F{SAVED_INTERIM_BENEFIT})]]></textFieldExpression>
-			</textField>
 		</band>
 		<band height="615" splitType="Stretch">
 			<break>
