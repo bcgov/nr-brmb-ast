@@ -6,7 +6,7 @@
         SELECT ac.participant_pin AS pin,
                py.year AS program_year,
                caps.benefit_max,
-               caps.enhanced_benenfit_max,
+               caps.enhanced_benefit_max,
                cl.program_year_margin,
                cl.adjusted_reference_margin AS reference_margin,
                sc.scenario_category_code,
@@ -46,7 +46,7 @@
               SELECT CAST(NULLIF(MAX(parameter_value) FILTER (WHERE parameter_name = 'AgriStability Benefit - Maximum Benefit'), '') AS numeric) AS benefit_max,
                      CASE WHEN MAX(parameter_value) FILTER (WHERE parameter_name = 'BC Enhanced Benefit - Enabled') = 'Y'
                           THEN CAST(NULLIF(MAX(parameter_value) FILTER (WHERE parameter_name = 'BC Enhanced Benefit - Maximum Benefit'), '') AS numeric)
-                     END AS enhanced_benenfit_max
+                     END AS enhanced_benefit_max
                 FROM farms.farm_year_configuration_params
                WHERE program_year = #{programYear}
           ) caps
