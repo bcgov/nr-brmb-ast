@@ -49,7 +49,7 @@ class ScenarioBenefitControllerTest {
         entity.setPin(1234567);
         entity.setProgramYear(2024);
         entity.setBenefitMax(new BigDecimal("3000000"));
-        entity.setEnhancedBenenfitMax(new BigDecimal("6200000"));
+        entity.setEnhancedBenefitMax(new BigDecimal("6200000"));
         entity.setScenarioCategoryCode("INT");
         entity.setProgramYearMargin(new BigDecimal("-45000.75"));
         entity.setReferenceMargin(new BigDecimal("125000.25"));
