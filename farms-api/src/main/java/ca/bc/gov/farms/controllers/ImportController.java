@@ -12,6 +12,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -46,6 +47,9 @@ public class ImportController extends CommonController {
 
     @Value("${CLIENT_ID:}")
     private String apiClientId;
+
+    @Value("${CRA_IMPORT_WORKFLOW_PRINCIPAL_ID:}")
+    private String craWorkflowPrincipalId;
 
     @Autowired
     private ImportFMVService importFMVService;
@@ -135,10 +139,11 @@ public class ImportController extends CommonController {
     public ResponseEntity<Void> importCRA(
             @PathVariable String fileName,
             @RequestBody byte[] fileContent,
-            @AuthenticationPrincipal Jwt token) {
+            @AuthenticationPrincipal Jwt token,
+            @RequestHeader(name = "X-Imported-By", required = false) String workflowSubmitter) {
         log.debug(" >> importCRA");
 
-        String userId = craSubmitter(token);
+        String userId = craSubmitter(token, workflowSubmitter);
         try {
             // Call the service layer to handle the import
             ImportVersionEntity importVersionDto = importService.createImportVersion(
@@ -162,8 +167,7 @@ public class ImportController extends CommonController {
         }
     }
 
-    private String craSubmitter(Jwt token) {
-        // Keep existing imports working when the caller has no delegated user identity.
+    private String craSubmitter(Jwt token, String workflowSubmitter) {
         if (token == null) {
             log.info("CRA import submitter unavailable: no JWT principal");
             return "UserId";
@@ -174,6 +178,13 @@ public class ImportController extends CommonController {
             return "UserId";
         }
         if (!StringUtils.hasText(token.getClaimAsString("scp"))) {
+            // Only the approved Entra service principal may forward the SharePoint runner's identity.
+            if (StringUtils.hasText(craWorkflowPrincipalId)
+                    && craWorkflowPrincipalId.equals(token.getClaimAsString("oid"))
+                    && apiClientId.equals(token.getClaimAsString("appid"))
+                    && isSubmitterEmail(workflowSubmitter)) {
+                return workflowSubmitter;
+            }
             log.info("CRA import submitter unavailable: JWT has no delegated scopes");
             return "UserId";
         }
@@ -182,7 +193,7 @@ public class ImportController extends CommonController {
         if (!StringUtils.hasText(email)) {
             email = token.getClaimAsString("upn");
         }
-        if (email != null && email.length() <= 256 && email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")) {
+        if (isSubmitterEmail(email)) {
             return email;
         }
         log.info("CRA import submitter unavailable: no usable email or UPN claim (email claim present: {}, "
@@ -190,5 +201,9 @@ public class ImportController extends CommonController {
                 token.hasClaim("email"), token.hasClaim("upn"), token.hasClaim("unique_name"),
                 token.hasClaim("preferred_username"));
         return "UserId";
+    }
+
+    private boolean isSubmitterEmail(String email) {
+        return email != null && email.length() <= 256 && email.matches("[^\\s@,]+@[^\\s@,]+\\.[^\\s@,]+");
     }
 }

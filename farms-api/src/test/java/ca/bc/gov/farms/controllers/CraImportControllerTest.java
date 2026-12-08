@@ -39,7 +39,7 @@ class CraImportControllerTest {
 
     @Test
     void usesDelegatedEmail() {
-        verifyImport(token().claim("scp", "import").claim("email", EMAIL).build(), EMAIL);
+        verifyImport(token().claim("scp", "import").claim("email", EMAIL).build(), "other@example.com", EMAIL);
     }
 
     @Test
@@ -63,11 +63,34 @@ class CraImportControllerTest {
         verifyImport(token().audience(List.of("api://")).claim("scp", "import").claim("email", EMAIL).build(), "UserId");
     }
 
+    @Test
+    void usesSubmittedEmailForConfiguredWorkflowPrincipal() {
+        ReflectionTestUtils.setField(controller, "craWorkflowPrincipalId", "workflow");
+        verifyImport(token().claim("appid", "farms").claim("oid", "workflow").build(), EMAIL, EMAIL);
+    }
+
+    @Test
+    void ignoresSubmittedEmailForAnotherPrincipal() {
+        ReflectionTestUtils.setField(controller, "craWorkflowPrincipalId", "workflow");
+        verifyImport(token().claim("appid", "farms").claim("oid", "other").build(), EMAIL, "UserId");
+    }
+
+    @Test
+    void ignoresMultipleSubmitterAddressesFromWorkflow() {
+        ReflectionTestUtils.setField(controller, "craWorkflowPrincipalId", "workflow");
+        verifyImport(token().claim("appid", "farms").claim("oid", "workflow").build(),
+                EMAIL + ",other@example.com", "UserId");
+    }
+
     private void verifyImport(Jwt jwt, String expectedUser) {
+        verifyImport(jwt, null, expectedUser);
+    }
+
+    private void verifyImport(Jwt jwt, String workflowSubmitter, String expectedUser) {
         when(imports.createImportVersion(eq("CRA"), any(), any(), eq("cra.zip"), eq(zip), eq(expectedUser)))
                 .thenReturn(ImportVersionEntity.builder().importVersionId(42L).build());
         when(cra.importCSV(eq(42L), any(), eq(expectedUser))).thenReturn(true);
-        assertEquals(HttpStatus.OK, controller.importCRA("cra.zip", zip, jwt).getStatusCode());
+        assertEquals(HttpStatus.OK, controller.importCRA("cra.zip", zip, jwt, workflowSubmitter).getStatusCode());
         verify(cra).processImport(42L, expectedUser);
     }
 }

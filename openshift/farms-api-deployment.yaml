@@ -96,6 +96,12 @@ spec:
                 configMapKeyRef:
                   name: farms-api-config-#{ENV}#
                   key: CLIENT_ID
+            - name: CRA_IMPORT_WORKFLOW_PRINCIPAL_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: farms-api-config-#{ENV}#
+                  key: CRA_IMPORT_WORKFLOW_PRINCIPAL_ID
+                  optional: true
             - name: CLIENT_SECRET
               valueFrom:
                 configMapKeyRef:
