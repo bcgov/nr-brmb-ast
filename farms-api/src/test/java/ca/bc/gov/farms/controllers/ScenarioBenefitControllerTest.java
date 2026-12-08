@@ -71,7 +71,7 @@ class ScenarioBenefitControllerTest {
         assertEquals(1234567, row.required("pin").intValue());
         assertEquals(2024, row.required("programYear").intValue());
         assertEquals(3000000, row.required("benefitMax").decimalValue().intValueExact());
-        assertEquals(6200000, row.required("enhancedBenenfitMax").decimalValue().intValueExact());
+        assertEquals(6200000, row.required("enhancedBenefitMax").decimalValue().intValueExact());
         assertEquals("INT", row.required("scenarioCategoryCode").textValue());
         assertEquals(-45000.75, row.required("programYearMargin").doubleValue());
         assertEquals(125000.25, row.required("referenceMargin").doubleValue());
