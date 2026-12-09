@@ -461,143 +461,72 @@ order by year ASC]]>
 		</parameter>
 		<queryString language="SQL">
 			<![CDATA[with state_history as (
-  select max(ssa.when_created) verified_date
-  from farms.farm_scenario_state_audits ssa
-  where ssa.agristability_scenario_id = $P{IN_SCENARIO_ID}
-    and ssa.scenario_state_code = 'COMP'
+  select max(when_created) verified_date
+  from farms.farm_scenario_state_audits
+  where agristability_scenario_id = $P{IN_SCENARIO_ID}
+    and scenario_state_code = 'COMP'
+),
+members as (
+  select member.agristability_scenario_id, member.program_year_version_id
+  from farms.farm_scenarios_vw selected
+  join farms.farm_scenarios_vw member
+    on member.agristability_scenario_id = selected.agristability_scenario_id
+    or (member.combined_farm_number = selected.combined_farm_number
+        and member.year = selected.year)
+  where selected.agristability_scenario_id = $P{IN_SCENARIO_ID}
+),
+report_years as (
+  select agristability_scenario_id, program_year_version_id as current_version_id
+  from members
+  union all
+  select refs.agristability_scenario_id, members.program_year_version_id
+  from members
+  join farms.farm_reference_scenarios refs
+    on refs.for_agristability_scenario_id = members.agristability_scenario_id
+),
+line_amounts as (
+  select
+    li.description,
+    li.line_item,
+    py.year,
+    ries.amount * coalesce(current_op.partnership_percent, 1) as amount
+  from report_years ry
+  join farms.farm_scenarios_vw s
+    on s.agristability_scenario_id = ry.agristability_scenario_id
+  join farms.farm_program_years py on py.program_year_id = s.program_year_id
+  join farms.farm_farming_operations op
+    on op.program_year_version_id = s.program_year_version_id
+  left join farms.farm_farming_operations current_op
+    on current_op.program_year_version_id = ry.current_version_id
+   and current_op.alignment_key = op.alignment_key
+  join farms.farm_reported_income_expenses ries
+    on ries.farming_operation_id = op.farming_operation_id
+   and (ries.agristability_scenario_id is null
+        or ries.agristability_scenario_id = ry.agristability_scenario_id)
+  join farms.farm_line_items li
+    on li.line_item = ries.line_item and li.program_year = $P{V_YEAR}
+  cross join state_history
+  where ries.expense_ind = 'N'
+    and py.year between $P{V_YEAR} - 5 and $P{V_YEAR}
+    and (li.eligibility_ind = 'Y'
+         or (py.year < $P{V_YEAR} and li.eligibility_for_ref_years_ind = 'Y'))
+    and state_history.verified_date between li.established_date and li.expiry_date
+),
+ranked_lines as (
+  select *, rank() over (partition by line_item order by year desc) as description_rank
+  from line_amounts
 )
 select
-  max(case when description_rank = 1 then description end)
-    income_description,
-  income_code,
-  sum(year_minus_5_grower_income) year_minus_5_income,
-  sum(year_minus_4_grower_income) year_minus_4_income,
-  sum(year_minus_3_grower_income) year_minus_3_income,
-  sum(year_minus_2_grower_income) year_minus_2_income,
-  sum(year_minus_1_grower_income) year_minus_1_income,
-  sum(year_grower_income) year_income
-from (
-  select
-    description,
-    income_code,
-    year_minus_5_grower_income,
-    year_minus_4_grower_income,
-    year_minus_3_grower_income,
-    year_minus_2_grower_income,
-    year_minus_1_grower_income,
-    year_grower_income,
-    grower_percent,
-    rank() over (
-      partition by income_code
-      order by year desc
-    ) description_rank
-  from (
-    select
-      li.description,
-      li.line_item income_code,
-      case
-        when py.year = $P{V_YEAR}-5 then ries.amount
-        else null
-      end year_minus_5_grower_income,
-      case
-        when py.year = $P{V_YEAR}-4 then ries.amount
-        else null
-      end year_minus_4_grower_income,
-      case
-        when py.year = $P{V_YEAR}-3 then ries.amount
-        else null
-      end year_minus_3_grower_income,
-      case
-        when py.year = $P{V_YEAR}-2 then ries.amount
-        else null
-      end year_minus_2_grower_income,
-      case
-        when py.year = $P{V_YEAR}-1 then ries.amount
-        else null
-      end year_minus_1_grower_income,
-      null year_grower_income,
-      fos.partnership_percent grower_percent,
-      py.year
-    from farms.farm_scenarios_vw ps
-    join farms.farm_reference_scenarios refs
-      on refs.for_agristability_scenario_id =
-         ps.agristability_scenario_id
-    join farms.farm_agristability_scenarios fas
-      on fas.agristability_scenario_id =
-         refs.agristability_scenario_id
-    join farms.farm_program_year_versions pyv
-      on fas.program_year_version_id =
-         pyv.program_year_version_id
-    join farms.farm_program_years py
-      on py.program_year_id = pyv.program_year_id
-    join farms.farm_farming_operations fos
-      on fos.program_year_version_id =
-         pyv.program_year_version_id
-    join farms.farm_reported_income_expenses ries
-      on ries.farming_operation_id =
-         fos.farming_operation_id
-    join farms.farm_line_items li
-      on li.line_item = ries.line_item
-    where ps.agristability_scenario_id = $P{IN_SCENARIO_ID}
-      and (
-        ries.agristability_scenario_id is null
-        or ries.agristability_scenario_id =
-           fas.agristability_scenario_id
-      )
-      and ries.expense_ind = 'N'
-      and (
-        li.eligibility_ind = 'Y'
-        or li.eligibility_for_ref_years_ind = 'Y'
-      )
-      and li.program_year = ps.year
-      and (
-        select verified_date
-        from state_history
-      ) between li.established_date and li.expiry_date
-
-    union all
-
-    select
-      li.description,
-      li.line_item income_code,
-      null year_minus_5_grower_income,
-      null year_minus_4_grower_income,
-      null year_minus_3_grower_income,
-      null year_minus_2_grower_income,
-      null year_minus_1_grower_income,
-      ries.amount year_grower_income,
-      fos.partnership_percent grower_percent,
-      py.year
-    from farms.farm_agristability_scenarios fas
-    join farms.farm_program_year_versions pyv
-      on fas.program_year_version_id =
-         pyv.program_year_version_id
-    join farms.farm_program_years py
-      on py.program_year_id = pyv.program_year_id
-    join farms.farm_farming_operations fos
-      on fos.program_year_version_id =
-         pyv.program_year_version_id
-    join farms.farm_reported_income_expenses ries
-      on ries.farming_operation_id =
-         fos.farming_operation_id
-    join farms.farm_line_items li
-      on li.line_item = ries.line_item
-    where fas.agristability_scenario_id = $P{IN_SCENARIO_ID}
-      and (
-        ries.agristability_scenario_id is null
-        or ries.agristability_scenario_id =
-           fas.agristability_scenario_id
-      )
-      and ries.expense_ind = 'N'
-      and li.eligibility_ind = 'Y'
-      and li.program_year = py.year
-      and (
-        select verified_date
-        from state_history
-      ) between li.established_date and li.expiry_date
-  ) AS pg_derived_2
-) AS pg_derived_1
-group by income_code
+  max(description) filter (where description_rank = 1) as income_description,
+  line_item as income_code,
+  sum(amount) filter (where year = $P{V_YEAR} - 5) as year_minus_5_income,
+  sum(amount) filter (where year = $P{V_YEAR} - 4) as year_minus_4_income,
+  sum(amount) filter (where year = $P{V_YEAR} - 3) as year_minus_3_income,
+  sum(amount) filter (where year = $P{V_YEAR} - 2) as year_minus_2_income,
+  sum(amount) filter (where year = $P{V_YEAR} - 1) as year_minus_1_income,
+  sum(amount) filter (where year = $P{V_YEAR}) as year_income
+from ranked_lines
+group by line_item
 order by income_description]]>
 		</queryString>
 		<field name="INCOME_DESCRIPTION" class="java.lang.String">
@@ -873,146 +802,72 @@ from (
 		</parameter>
 		<queryString language="SQL">
 			<![CDATA[with state_history as (
-  select max(ssa.when_created) verified_date
-  from farms.farm_scenario_state_audits ssa
-  where ssa.agristability_scenario_id = $P{IN_SCENARIO_ID}
-    and ssa.scenario_state_code = 'COMP'
+  select max(when_created) verified_date
+  from farms.farm_scenario_state_audits
+  where agristability_scenario_id = $P{IN_SCENARIO_ID}
+    and scenario_state_code = 'COMP'
+),
+members as (
+  select member.agristability_scenario_id, member.program_year_version_id
+  from farms.farm_scenarios_vw selected
+  join farms.farm_scenarios_vw member
+    on member.agristability_scenario_id = selected.agristability_scenario_id
+    or (member.combined_farm_number = selected.combined_farm_number
+        and member.year = selected.year)
+  where selected.agristability_scenario_id = $P{IN_SCENARIO_ID}
+),
+report_years as (
+  select agristability_scenario_id, program_year_version_id as current_version_id
+  from members
+  union all
+  select refs.agristability_scenario_id, members.program_year_version_id
+  from members
+  join farms.farm_reference_scenarios refs
+    on refs.for_agristability_scenario_id = members.agristability_scenario_id
+),
+line_amounts as (
+  select
+    li.description,
+    li.line_item,
+    py.year,
+    ries.amount * coalesce(current_op.partnership_percent, 1) as amount
+  from report_years ry
+  join farms.farm_scenarios_vw s
+    on s.agristability_scenario_id = ry.agristability_scenario_id
+  join farms.farm_program_years py on py.program_year_id = s.program_year_id
+  join farms.farm_farming_operations op
+    on op.program_year_version_id = s.program_year_version_id
+  left join farms.farm_farming_operations current_op
+    on current_op.program_year_version_id = ry.current_version_id
+   and current_op.alignment_key = op.alignment_key
+  join farms.farm_reported_income_expenses ries
+    on ries.farming_operation_id = op.farming_operation_id
+   and (ries.agristability_scenario_id is null
+        or ries.agristability_scenario_id = ry.agristability_scenario_id)
+  join farms.farm_line_items li
+    on li.line_item = ries.line_item and li.program_year = $P{V_YEAR}
+  cross join state_history
+  where ries.expense_ind = 'Y'
+    and py.year between $P{V_YEAR} - 5 and $P{V_YEAR}
+    and (li.eligibility_ind = 'Y'
+         or (py.year < $P{V_YEAR} and li.eligibility_for_ref_years_ind = 'Y'))
+    and state_history.verified_date between li.established_date and li.expiry_date
+),
+ranked_lines as (
+  select *, rank() over (partition by line_item order by year desc) as description_rank
+  from line_amounts
 )
 select
-  max(
-    case
-      when description_rank = 1 then description
-    end
-  ) expense_description,
-  expense_code,
-  sum(year_minus_5_grower_expense) year_minus_5_expense,
-  sum(year_minus_4_grower_expense) year_minus_4_expense,
-  sum(year_minus_3_grower_expense) year_minus_3_expense,
-  sum(year_minus_2_grower_expense) year_minus_2_expense,
-  sum(year_minus_1_grower_expense) year_minus_1_expense,
-  sum(year_grower_expense) year_expense
-from (
-  select
-    description,
-    expense_code,
-    year_minus_5_grower_expense,
-    year_minus_4_grower_expense,
-    year_minus_3_grower_expense,
-    year_minus_2_grower_expense,
-    year_minus_1_grower_expense,
-    year_grower_expense,
-    grower_percent,
-    rank() over (
-      partition by expense_code
-      order by year desc
-    ) description_rank
-  from (
-    select
-      li.description,
-      li.line_item expense_code,
-      case
-        when py.year = $P{V_YEAR}-5 then ries.amount
-        else null
-      end year_minus_5_grower_expense,
-      case
-        when py.year = $P{V_YEAR}-4 then ries.amount
-        else null
-      end year_minus_4_grower_expense,
-      case
-        when py.year = $P{V_YEAR}-3 then ries.amount
-        else null
-      end year_minus_3_grower_expense,
-      case
-        when py.year = $P{V_YEAR}-2 then ries.amount
-        else null
-      end year_minus_2_grower_expense,
-      case
-        when py.year = $P{V_YEAR}-1 then ries.amount
-        else null
-      end year_minus_1_grower_expense,
-      null year_grower_expense,
-      fos.partnership_percent grower_percent,
-      py.year
-    from farms.farm_scenarios_vw ps
-    join farms.farm_reference_scenarios refs
-      on refs.for_agristability_scenario_id =
-         ps.agristability_scenario_id
-    join farms.farm_agristability_scenarios fas
-      on fas.agristability_scenario_id =
-         refs.agristability_scenario_id
-    join farms.farm_program_year_versions pyv
-      on fas.program_year_version_id =
-         pyv.program_year_version_id
-    join farms.farm_program_years py
-      on py.program_year_id = pyv.program_year_id
-    join farms.farm_farming_operations fos
-      on fos.program_year_version_id =
-         pyv.program_year_version_id
-    join farms.farm_reported_income_expenses ries
-      on ries.farming_operation_id =
-         fos.farming_operation_id
-    join farms.farm_line_items li
-      on li.line_item = ries.line_item
-    where ps.agristability_scenario_id = $P{IN_SCENARIO_ID}
-      and (
-        ries.agristability_scenario_id is null
-        or ries.agristability_scenario_id =
-           fas.agristability_scenario_id
-      )
-      and ries.expense_ind = 'Y'
-      and (
-        li.eligibility_ind = 'Y'
-        or li.eligibility_for_ref_years_ind = 'Y'
-      )
-      and li.program_year = ps.year
-      and (
-        select verified_date
-        from state_history
-      ) between li.established_date and li.expiry_date
-
-    union all
-
-    select
-      li.description,
-      li.line_item expense_code,
-      null year_minus_5_grower_expense,
-      null year_minus_4_grower_expense,
-      null year_minus_3_grower_expense,
-      null year_minus_2_grower_expense,
-      null year_minus_1_grower_expense,
-      ries.amount year_grower_expense,
-      fos.partnership_percent grower_percent,
-      py.year
-    from farms.farm_agristability_scenarios fas
-    join farms.farm_program_year_versions pyv
-      on fas.program_year_version_id =
-         pyv.program_year_version_id
-    join farms.farm_program_years py
-      on py.program_year_id = pyv.program_year_id
-    join farms.farm_farming_operations fos
-      on fos.program_year_version_id =
-         pyv.program_year_version_id
-    join farms.farm_reported_income_expenses ries
-      on ries.farming_operation_id =
-         fos.farming_operation_id
-    join farms.farm_line_items li
-      on li.line_item = ries.line_item
-    where fas.agristability_scenario_id = $P{IN_SCENARIO_ID}
-      and (
-        ries.agristability_scenario_id is null
-        or ries.agristability_scenario_id =
-           fas.agristability_scenario_id
-      )
-      and ries.expense_ind = 'Y'
-      and li.eligibility_ind = 'Y'
-      and li.program_year = py.year
-      and (
-        select verified_date
-        from state_history
-      ) between li.established_date and li.expiry_date
-  ) AS pg_derived_2
-) AS pg_derived_1
-group by expense_code
+  max(description) filter (where description_rank = 1) as expense_description,
+  line_item as expense_code,
+  sum(amount) filter (where year = $P{V_YEAR} - 5) as year_minus_5_expense,
+  sum(amount) filter (where year = $P{V_YEAR} - 4) as year_minus_4_expense,
+  sum(amount) filter (where year = $P{V_YEAR} - 3) as year_minus_3_expense,
+  sum(amount) filter (where year = $P{V_YEAR} - 2) as year_minus_2_expense,
+  sum(amount) filter (where year = $P{V_YEAR} - 1) as year_minus_1_expense,
+  sum(amount) filter (where year = $P{V_YEAR}) as year_expense
+from ranked_lines
+group by line_item
 order by expense_description]]>
 		</queryString>
 		<field name="EXPENSE_DESCRIPTION" class="java.lang.String">
@@ -1206,27 +1061,27 @@ from (
   select
     case
       when py.year = $P{V_YEAR}-5
-      then bcm.contract_work_expenses
+      then bct.contract_work_expenses
       else null
     end year_minus_5_grower_expense,
     case
       when py.year = $P{V_YEAR}-4
-      then bcm.contract_work_expenses
+      then bct.contract_work_expenses
       else null
     end year_minus_4_grower_expense,
     case
       when py.year = $P{V_YEAR}-3
-      then bcm.contract_work_expenses
+      then bct.contract_work_expenses
       else null
     end year_minus_3_grower_expense,
     case
       when py.year = $P{V_YEAR}-2
-      then bcm.contract_work_expenses
+      then bct.contract_work_expenses
       else null
     end year_minus_2_grower_expense,
     case
       when py.year = $P{V_YEAR}-1
-      then bcm.contract_work_expenses
+      then bct.contract_work_expenses
       else null
     end year_minus_1_grower_expense,
     null year_grower_expense
@@ -1239,8 +1094,8 @@ from (
        pyv.program_year_version_id
   join farms.farm_program_years py
     on py.program_year_id = pyv.program_year_id
-  join farms.farm_benefit_calc_margins bcm
-    on bcm.agristability_scenario_id =
+  join farms.farm_benefit_calc_totals bct
+    on bct.agristability_scenario_id =
        fas.agristability_scenario_id
   where refs.for_agristability_scenario_id =
         $P{IN_SCENARIO_ID}
@@ -1253,10 +1108,10 @@ from (
     null year_minus_3_grower_expense,
     null year_minus_2_grower_expense,
     null year_minus_1_grower_expense,
-    bcm.contract_work_expenses year_grower_expense
+    bct.contract_work_expenses year_grower_expense
   from farms.farm_agristability_scenarios fas
-  join farms.farm_benefit_calc_margins bcm
-    on bcm.agristability_scenario_id =
+  join farms.farm_benefit_calc_totals bct
+    on bct.agristability_scenario_id =
        fas.agristability_scenario_id
   where fas.agristability_scenario_id =
         $P{IN_SCENARIO_ID}
@@ -3629,7 +3484,7 @@ FROM (
 				</jr:list>
 			</componentElement>
 			<staticText>
-				<reportElement key="page-one-interim-label" x="0" y="582" width="572" height="12" forecolor="#174479" uuid="855bc721-f032-45f8-98ff-56bfb2be0238">
+				<reportElement key="page-one-interim-label" x="0" y="29" width="572" height="11" forecolor="#174479" uuid="855bc721-f032-45f8-98ff-56bfb2be0238">
 					<printWhenExpression><![CDATA["INT".equals($F{SCENARIO_CATEGORY_CODE})]]></printWhenExpression>
 				</reportElement>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
@@ -4727,8 +4582,8 @@ Farm Size]]></text>
 				<textFieldExpression><![CDATA[($V{INCOME_SUM_YEAR} == null
     ? java.math.BigDecimal.ZERO : $V{INCOME_SUM_YEAR})
 .subtract(
-    $V{ADJ_EXPENSE_COUNT} == null
-        ? java.math.BigDecimal.ZERO : $V{ADJ_EXPENSE_COUNT}
+    $V{YARDAGE_SUM_YEAR} == null
+        ? java.math.BigDecimal.ZERO : $V{YARDAGE_SUM_YEAR}
 )]]></textFieldExpression>
 			</textField>
 			<staticText>
@@ -5018,8 +4873,8 @@ Farm Size]]></text>
 				<textFieldExpression><![CDATA[($V{INCOME_SUM_YEAR} == null
     ? java.math.BigDecimal.ZERO : $V{INCOME_SUM_YEAR})
 .subtract(
-    $V{ADJ_EXPENSE_COUNT} == null
-        ? java.math.BigDecimal.ZERO : $V{ADJ_EXPENSE_COUNT}
+    $V{YARDAGE_SUM_YEAR} == null
+        ? java.math.BigDecimal.ZERO : $V{YARDAGE_SUM_YEAR}
 )
 .subtract(
     ($V{EXPENSE_SUM_YEAR} == null
