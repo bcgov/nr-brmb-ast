@@ -6,6 +6,9 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: https://sts.windows.net/${TENANT_ID}/
+          audiences:
+            - ${CLIENT_ID}
+            - api://${CLIENT_ID}
   cloud:
     azure:
       active-directory:
