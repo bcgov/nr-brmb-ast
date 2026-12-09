@@ -4,10 +4,15 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -39,6 +44,12 @@ public class ImportController extends CommonController {
 
     @Autowired
     private ImportCRAService importCRAService;
+
+    @Value("${CLIENT_ID:}")
+    private String apiClientId;
+
+    @Value("${CRA_IMPORT_WORKFLOW_PRINCIPAL_ID:}")
+    private String craWorkflowPrincipalId;
 
     @Autowired
     private ImportFMVService importFMVService;
@@ -127,18 +138,21 @@ public class ImportController extends CommonController {
     @PostMapping("/cra/{fileName}")
     public ResponseEntity<Void> importCRA(
             @PathVariable String fileName,
-            @RequestBody byte[] fileContent) {
+            @RequestBody byte[] fileContent,
+            @AuthenticationPrincipal Jwt token,
+            @RequestHeader(name = "X-Imported-By", required = false) String workflowSubmitter) {
         log.debug(" >> importCRA");
 
+        // Use the same submitter for the job record and its staging and processing audit entries.
+        String userId = craSubmitter(token, workflowSubmitter);
         try {
             // Call the service layer to handle the import
             ImportVersionEntity importVersionDto = importService.createImportVersion(
                     ImportClassCodes.CRA, ImportStateCodes.SCHEDULED_FOR_STAGING, ImportClassCodes.CRA_DESCRIPTION,
-                    fileName, fileContent, "UserId");
+                    fileName, fileContent, userId);
 
             Long importVersionId = importVersionDto.getImportVersionId();
             InputStream inputStream = new ByteArrayInputStream(fileContent);
-            String userId = "UserId";
             if (!importCRAService.importCSV(importVersionId, inputStream, userId)) {
                 log.error("CRA staging failed for import version {}. See staging audit information for details.",
                         importVersionId);
@@ -152,5 +166,68 @@ public class ImportController extends CommonController {
             log.error(" ### RuntimeException while importing CRA", e);
             return internalServerError();
         }
+    }
+
+    private String craSubmitter(Jwt token, String workflowSubmitter) {
+        // Keep existing CRA callers working when the request cannot be attributed to a person.
+        if (token == null) {
+            log.info("CRA import submitter unavailable: no JWT principal");
+            return "UserId";
+        }
+        if (!StringUtils.hasText(apiClientId) || token.getAudience() == null
+                || !(token.getAudience().contains(apiClientId) || token.getAudience().contains("api://" + apiClientId))) {
+            log.info("CRA import submitter unavailable: FARMS API audience not verified");
+            return "UserId";
+        }
+        if (!StringUtils.hasText(token.getClaimAsString("scp"))) {
+            // The app-only Power Automate connection forwards the SharePoint trigger's user email.
+            // Trust the header only when the signed token matches the configured Entra application and principal.
+            if (StringUtils.hasText(craWorkflowPrincipalId)
+                    && craWorkflowPrincipalId.equals(token.getClaimAsString("oid"))
+                    && apiClientId.equals(token.getClaimAsString("appid"))
+                    && isSubmitterEmail(workflowSubmitter)) {
+                return workflowSubmitter;
+            }
+            log.info("CRA import submitter unavailable: JWT has no delegated scopes");
+            return "UserId";
+        }
+
+        // Delegated callers use their signed user claims and cannot override them with the header.
+        String email = token.getClaimAsString("email");
+        if (!StringUtils.hasText(email)) {
+            email = token.getClaimAsString("upn");
+        }
+        if (isSubmitterEmail(email)) {
+            return email;
+        }
+        log.info("CRA import submitter unavailable: no usable email or UPN claim (email claim present: {}, "
+                + "UPN claim present: {}, unique_name claim present: {}, preferred_username claim present: {})",
+                token.hasClaim("email"), token.hasClaim("upn"), token.hasClaim("unique_name"),
+                token.hasClaim("preferred_username"));
+        return "UserId";
+    }
+
+    private boolean isSubmitterEmail(String email) {
+        // Match the column width and accept only one address using linear scans.
+        if (email == null || email.length() > 256) {
+            return false;
+        }
+
+        int at = email.indexOf('@');
+        if (at < 1 || email.indexOf('@', at + 1) >= 0) {
+            return false;
+        }
+        int domainDot = email.indexOf('.', at + 2);
+        if (domainDot < 0 || domainDot == email.length() - 1) {
+            return false;
+        }
+
+        for (int index = 0; index < email.length(); index++) {
+            char character = email.charAt(index);
+            if (character == ',' || Character.isWhitespace(character) || Character.isISOControl(character)) {
+                return false;
+            }
+        }
+        return true;
     }
 }
