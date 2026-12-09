@@ -2915,7 +2915,7 @@ FROM (
 	<detail>
 		<band height="604" splitType="Immediate">
 			<componentElement>
-				<reportElement key="page-one-visual-calculation" x="0" y="0" width="572" height="580" uuid="1411fa84-823c-448c-bb78-00eb38b8cd54"/>
+				<reportElement key="page-one-visual-calculation" x="0" y="0" width="572" height="588" uuid="1411fa84-823c-448c-bb78-00eb38b8cd54"/>
 				<jr:list xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd" printOrder="Vertical">
 					<datasetRun subDataset="DS_COB_PAGE1_VISUAL" uuid="dc86fdcb-b222-4a14-b7d7-f7e901ff8c24">
 						<datasetParameter name="P_SCENARIO_CATEGORY_CODE">
@@ -3010,7 +3010,7 @@ FROM (
 						</datasetParameter>
 						<connectionExpression><![CDATA[$P{REPORT_CONNECTION}]]></connectionExpression>
 					</datasetRun>
-					<jr:listContents height="580" width="572">
+					<jr:listContents height="588" width="572">
 						<rectangle radius="0">
 							<reportElement mode="Opaque" x="0" y="0" width="572" height="29" backcolor="#18447D" uuid="2568d49b-ac2e-47f0-8150-7522c4f4fc3d"/>
 							<graphicElement>
@@ -3031,8 +3031,17 @@ FROM (
 							</textElement>
 							<textFieldExpression><![CDATA["Follow each step to see how your payment amount was reached."]]></textFieldExpression>
 						</textField>
+						<staticText>
+							<reportElement key="page-one-interim-label" x="0" y="30" width="572" height="16" forecolor="#174479" uuid="855bc721-f032-45f8-98ff-56bfb2be0238">
+								<printWhenExpression><![CDATA["INT".equals($P{P_SCENARIO_CATEGORY_CODE})]]></printWhenExpression>
+							</reportElement>
+							<textElement textAlignment="Center" verticalAlignment="Middle">
+								<font fontName="Arial" size="10" isBold="true"/>
+							</textElement>
+							<text><![CDATA[Interim Calculation of Benefits]]></text>
+						</staticText>
 						<frame>
-							<reportElement x="12" y="40" width="268" height="265" uuid="b06aee82-8353-46a5-9bd4-a2a55c90b6a9"/>
+							<reportElement x="12" y="48" width="268" height="265" uuid="b06aee82-8353-46a5-9bd4-a2a55c90b6a9"/>
 							<rectangle radius="10">
 								<reportElement mode="Opaque" x="0" y="0" width="268" height="265" backcolor="#FFFFFF" uuid="c743bd84-7e88-47ce-b95d-bc275a8b9af5"/>
 								<graphicElement>
@@ -3086,7 +3095,7 @@ FROM (
 							</image>
 						</frame>
 						<frame>
-							<reportElement x="292" y="40" width="268" height="265" uuid="fc6cc741-16e5-44b9-9d86-d120330878dd"/>
+							<reportElement x="292" y="48" width="268" height="265" uuid="fc6cc741-16e5-44b9-9d86-d120330878dd"/>
 							<rectangle radius="10">
 								<reportElement mode="Opaque" x="0" y="0" width="268" height="265" backcolor="#FFFFFF" uuid="14b85c15-1a57-4b1c-b9cd-1528c5bc3899"/>
 								<graphicElement>
@@ -3119,7 +3128,7 @@ FROM (
 							</image>
 						</frame>
 						<frame>
-							<reportElement key="step3-left-layout" x="12" y="315" width="268" height="265" uuid="ddd78748-d8a5-444d-9956-c26e383fa154">
+							<reportElement key="step3-left-layout" x="12" y="323" width="268" height="265" uuid="ddd78748-d8a5-444d-9956-c26e383fa154">
 								<printWhenExpression><![CDATA[!java.lang.Boolean.TRUE.equals($V{VISUAL_HIDE_GROSS_STEP})]]></printWhenExpression>
 							</reportElement>
 							<rectangle radius="10">
@@ -3211,7 +3220,7 @@ FROM (
 							</textField>
 						</frame>
 						<frame>
-							<reportElement key="step3-centred-layout" x="152" y="315" width="268" height="265" uuid="1d91d4cb-8ad5-4697-a1f1-dbd72f193a60">
+							<reportElement key="step3-centred-layout" x="152" y="323" width="268" height="265" uuid="1d91d4cb-8ad5-4697-a1f1-dbd72f193a60">
 								<printWhenExpression><![CDATA[java.lang.Boolean.TRUE.equals($V{VISUAL_HIDE_GROSS_STEP})]]></printWhenExpression>
 							</reportElement>
 							<rectangle radius="10">
@@ -3303,7 +3312,7 @@ FROM (
 							</textField>
 						</frame>
 						<frame>
-							<reportElement key="step4-layout" x="292" y="315" width="268" height="265" uuid="3a02578c-3b4f-4981-8c2f-60b3735066e8">
+							<reportElement key="step4-layout" x="292" y="323" width="268" height="265" uuid="3a02578c-3b4f-4981-8c2f-60b3735066e8">
 								<printWhenExpression><![CDATA[!java.lang.Boolean.TRUE.equals($V{VISUAL_HIDE_GROSS_STEP})]]></printWhenExpression>
 							</reportElement>
 							<rectangle radius="10">
@@ -3483,15 +3492,6 @@ FROM (
 					</jr:listContents>
 				</jr:list>
 			</componentElement>
-			<staticText>
-				<reportElement key="page-one-interim-label" x="0" y="29" width="572" height="11" forecolor="#174479" uuid="855bc721-f032-45f8-98ff-56bfb2be0238">
-					<printWhenExpression><![CDATA["INT".equals($F{SCENARIO_CATEGORY_CODE})]]></printWhenExpression>
-				</reportElement>
-				<textElement textAlignment="Center" verticalAlignment="Middle">
-					<font fontName="Arial" size="10" isBold="true"/>
-				</textElement>
-				<text><![CDATA[Interim Calculation of Benefits]]></text>
-			</staticText>
 		</band>
 		<band height="615" splitType="Stretch">
 			<break>
