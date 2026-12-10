@@ -37,7 +37,7 @@ Replace these placeholders with your own values. Don't commit the real ones, thi
 | 10 | Validators | `validate_counts.sh` 27s in run 2 (1m10s in run 1), the rest is seconds | Same: under 1m | Under 1m |
 | 11 | Liquibase | Whole workflow 5m01s in run 2 (Job 3m35s), 4m01s in run 3 (Job 2m33s) | About 4 to 5 min | 4m04s |
 | 12 | Validators again | about 1m10s | Same: about 1m | Under 1m |
-| 13 | Go live | Apps up in about 1m. Full backups run in the background (repo1 39m, then repo2 41m). Smoke test not timed. | Under 5m, plus smoke testing | Apps up in a few minutes. repo1 full 42m. |
+| 13 | Go live | Apps up in about 1m. Full backups run in the background (repo1 39m, then repo2 41m). Smoke test not timed. | Under 5m, plus smoke testing | Apps up in a few minutes. repo1 full 42m, then repo2 43m. |
 | 14 | Secure and remove the PROD data | Not done in the dry runs | Not estimated; after go-live, so no downtime | Not done on the day of go-live |
 
 Rows 9a to 9d are one `import_all.sh` run (see step 9): about 33m in run 3, after the prod CPU limits were
