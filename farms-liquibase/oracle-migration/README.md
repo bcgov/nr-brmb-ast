@@ -25,7 +25,7 @@ Replace these placeholders with your own values. Don't commit the real ones, thi
 | 1 | Clear the `FARM` schema on the temporary Oracle server | Not timed | Not estimated; done before the dump arrives | Not timed |
 | 2 | Scale the PROD apps to 0 | Not timed (a single command) | Under 1m | Under 1m |
 | 3 | Wipe farmsprod, `check_empty.py` | The drop script took 6s; `check_empty.py` takes seconds | Same: under 1m | Under 1m |
-| 4 | DBA runs `expdp` on Oracle PROD | 1m41s on QA (serial, statistics excluded) | Unknown | Under 10m |
+| 4 | DBA runs `expdp` on Oracle PROD | 1m41s on QA (serial, statistics excluded) | 10m | 10m |
 | 5 | Copy dump from the shared drive to the temporary Oracle server | 2m30s for a 1.04 GB test file, direct. (About 20m for 19.6 GB in the earlier copy to `<temporary-oracle-server>`.) | About 47m for 19.6 GB at the direct-copy rate | 1 hour |
 | 6 | `impdp` into temporary Oracle server | about 7m | Same: about 7m | 4m10s |
 | 7 | Run the 2.44.7 data scripts on the temporary Oracle server | Not done in the dry runs | 10m (allowed; the scripts run in seconds) | A few minutes; no errors |
@@ -43,7 +43,7 @@ Replace these placeholders with your own values. Don't commit the real ones, thi
 Rows 9a to 9d are one `import_all.sh` run (see step 9): about 33m in run 3, after the prod CPU limits were
 raised, down from about 1h43m in run 2.
 
-The real run estimates add up to at least **2h50m**, before smoke testing, 1h of it the guess for the DBA's export. That is run time
+The real run estimates add up to about **2h**, before smoke testing. That is run time
 only: each step also takes time to review the result, decide, and start the next one.
 
 PROD went live on 2026-12-10 (53.2M rows, 135 tables). Times in Vancouver: `impdp` finished at 11:25, the ora2pg
@@ -227,8 +227,8 @@ Replace the placeholders before running:
 expdp farm@<oracle-tns-name> DIRECTORY=DATA_PUMP_DIR DUMPFILE=expdp.<who>.farm.<yyyymmdd>.<env>.dmp VERSION=12.2.0 LOGFILE=expdp.<who>.farm.<yyyymmdd>.<env>.log EXCLUDE=STATISTICS
 ```
 Enter the password at the prompt, not on the command line. Check the log for "successfully completed" and
-record the dump size and elapsed time. Time: 1m41s, 19.6 GB, serial on QA. For the real run allow at least 1 hour (a guess), because the DBA's turnaround
-is unknown.
+record the dump size and elapsed time. Time: 1m41s, 19.6 GB, serial on QA. For the real run allow 10m; it took
+about that on 2026-12-10.
 
 ### 5. Copy the dump from the shared drive to the temporary server
 The DBA provides the path of a Windows shared directory, which needs the government VPN. Copy the dump straight
