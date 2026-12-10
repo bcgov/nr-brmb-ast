@@ -20,31 +20,34 @@ Replace these placeholders with your own values. Don't commit the real ones, thi
 
 ## Time summary
 
-| # | Step | Dry run | Real run estimate |
-|---|---|---|---|
-| 1 | Clear the `FARM` schema on the temporary Oracle server | Not timed | Not estimated; done before the dump arrives |
-| 2 | Scale the PROD apps to 0 | Not timed (a single command) | Under 1m |
-| 3 | Wipe farmsprod, `check_empty.py` | The drop script took 6s; `check_empty.py` takes seconds | Same: under 1m |
-| 4 | DBA runs `expdp` on Oracle PROD | 1m41s on QA (serial, statistics excluded) | At least 1h (a guess: the DBA's turnaround is unknown) |
-| 5 | Copy dump from the shared drive to the temporary Oracle server | 2m30s for a 1.04 GB test file, direct. (About 20m for 19.6 GB in the earlier copy to `<temporary-oracle-server>`.) | About 47m for 19.6 GB at the direct-copy rate |
-| 6 | `impdp` into temporary Oracle server | about 7m | Same: about 7m |
-| 7 | Run the 2.44.7 data scripts on the temporary Oracle server | Not done in the dry runs | 10m (allowed; the scripts run in seconds) |
-| 8 | Export the ora2pg schema and diff it | `export_schema.sh` about 1m30s (2026-11-18); the diff takes seconds | Same: about 1m30s |
-| 9a | ora2pg data load | 71m in runs 1 and 2; **27m in run 3** (1m schema create, 26m copy) | About 27m, scales with row count (51.8M in the dry run) |
-| 9b | ora2pg indexes (183) | 16m40s, 18m28s; **2m20s in run 3** | About 2m20s, scales with data |
-| 9c | ora2pg constraints (1,555 statements) | 9m44s, 9m09s; **2m29s in run 3** | About 2m30s, scales with data |
-| 9d | ora2pg FKs (183) | 6m14s, 4m24s; **56s in run 3** | About 1m, scales with data |
-| 10 | Validators | `validate_counts.sh` 27s in run 2 (1m10s in run 1), the rest is seconds | Same: under 1m |
-| 11 | Liquibase | Whole workflow 5m01s in run 2 (Job 3m35s), 4m01s in run 3 (Job 2m33s) | About 4 to 5 min |
-| 12 | Validators again | about 1m10s | Same: about 1m |
-| 13 | Go live | Apps up in about 1m. Full backups run in the background (repo1 39m, then repo2 41m). Smoke test not timed. | Under 5m, plus smoke testing |
-| 14 | Secure and remove the PROD data | Not done in the dry runs | Not estimated; after go-live, so no downtime |
+| # | Step | Dry run | Real run estimate | Real run 2026-12-10 |
+|---|---|---|---|---|
+| 1 | Clear the `FARM` schema on the temporary Oracle server | Not timed | Not estimated; done before the dump arrives | Not timed |
+| 2 | Scale the PROD apps to 0 | Not timed (a single command) | Under 1m | Not timed |
+| 3 | Wipe farmsprod, `check_empty.py` | The drop script took 6s; `check_empty.py` takes seconds | Same: under 1m | Not timed |
+| 4 | DBA runs `expdp` on Oracle PROD | 1m41s on QA (serial, statistics excluded) | At least 1h (a guess: the DBA's turnaround is unknown) | Not recorded |
+| 5 | Copy dump from the shared drive to the temporary Oracle server | 2m30s for a 1.04 GB test file, direct. (About 20m for 19.6 GB in the earlier copy to `<temporary-oracle-server>`.) | About 47m for 19.6 GB at the direct-copy rate | Not recorded |
+| 6 | `impdp` into temporary Oracle server | about 7m | Same: about 7m | 4m10s |
+| 7 | Run the 2.44.7 data scripts on the temporary Oracle server | Not done in the dry runs | 10m (allowed; the scripts run in seconds) | A few minutes; no errors |
+| 8 | Export the ora2pg schema and diff it | `export_schema.sh` about 1m30s (2026-11-18); the diff takes seconds | Same: about 1m30s | About 1m30s |
+| 9a | ora2pg data load | 71m in runs 1 and 2; **27m in run 3** (1m schema create, 26m copy) | About 27m, scales with row count (51.8M in the dry run) | **38m** for 9a to 9d together |
+| 9b | ora2pg indexes (183) | 16m40s, 18m28s; **2m20s in run 3** | About 2m20s, scales with data | In 9a |
+| 9c | ora2pg constraints (1,555 statements) | 9m44s, 9m09s; **2m29s in run 3** | About 2m30s, scales with data | In 9a |
+| 9d | ora2pg FKs (183) | 6m14s, 4m24s; **56s in run 3** | About 1m, scales with data | In 9a |
+| 10 | Validators | `validate_counts.sh` 27s in run 2 (1m10s in run 1), the rest is seconds | Same: under 1m | Under 1m |
+| 11 | Liquibase | Whole workflow 5m01s in run 2 (Job 3m35s), 4m01s in run 3 (Job 2m33s) | About 4 to 5 min | 4m04s |
+| 12 | Validators again | about 1m10s | Same: about 1m | Under 1m |
+| 13 | Go live | Apps up in about 1m. Full backups run in the background (repo1 39m, then repo2 41m). Smoke test not timed. | Under 5m, plus smoke testing | Apps up in a few minutes. repo1 full 42m. |
+| 14 | Secure and remove the PROD data | Not done in the dry runs | Not estimated; after go-live, so no downtime | Not done on the day of go-live |
 
 Rows 9a to 9d are one `import_all.sh` run (see step 9): about 33m in run 3, after the prod CPU limits were
 raised, down from about 1h43m in run 2.
 
 The real run estimates add up to at least **2h50m**, before smoke testing, 1h of it the guess for the DBA's export. That is run time
 only: each step also takes time to review the result, decide, and start the next one.
+
+PROD went live on 2026-12-10 (53.2M rows, 135 tables). Times in Vancouver: `impdp` finished at 11:25, the ora2pg
+load at 12:17, Liquibase at 13:25, and the apps were up by about 13:50.
 
 ## Preparation
 
@@ -313,6 +316,8 @@ Run 3 (2026-11-25, 18:18 to 18:51 Vancouver) was the first after the prod CPU li
 200m to 1000m), with `max_wal_size` at 1GB. Same command, no errors, **about 33m in total**: schema create about
 1m, data copy 25m49s, indexes 2m20s, constraints 2m29s, FKs 56s. Use these for the real run.
 
+The real run (2026-12-10) took about 38m, with no errors.
+
 ### 10. Validate (before Liquibase)
 In PowerShell, from any folder inside `<repo>`. The second line finds the ora2pg `schema` folder in WSL.
 
@@ -338,6 +343,8 @@ GitHub Actions > **Liquibase DDL application** > Run workflow, from `main`: `ENV
 Job, and waits for it. Dry run 2: the whole workflow took 5m01s and the Job 3m35s; it succeeded first time with
 134 changesets recorded. Run 3: workflow 4m01s, Job 2m33s, also 134 changesets, and all validators passed.
 (The 80 s Job in run 1 only applied the changesets left over from earlier failed runs.)
+The real run (2026-12-10) took 4m04s and recorded 138 changesets: four more were added to `main` after run 3. The
+count grows with each new database change.
 
 If it fails:
 - **Job pod OOMKilled:** memory is now 512Mi request, 1Gi limit in `openshift/farms-liquibase-job.yaml`. If it
@@ -349,13 +356,19 @@ If it fails:
 - **Do not** run this changelog on dev, test or dlvr yet. Their history is under the old `scripts/` paths.
 
 ### 12. Validate again
-Same commands as step 10. This time everything must pass, including `farm_sga_seq`. Extras from Liquibase
-(`farm_urls`, `url_id`, `file_location`, 3 `farm_url` FKs, `databasechangelog*`) are INFO lines. Row counts must
-still match (the 02_dml scripts change nothing on PROD data).
+Same commands as step 10. This time `farm_sga_seq` must pass too. Extras from Liquibase (`farm_urls`, `url_id`,
+`file_location`, 3 `farm_url` FKs, `databasechangelog*`) are INFO lines, as are the `farm_users` columns that
+Liquibase drops (`account_name`, `source_directory`).
+
+Row counts must still match, except where Liquibase inserts settings that Oracle doesn't have. In the real run,
+`farm_configuration_parameters` had 2 more rows in Postgres (117 in Oracle, 119 in Postgres): the two Opt Out
+filing settings (AS-3861), which weren't in the 2.44.7 data scripts that were run. So `validate_counts.sh` reported
+`FAIL` for that one table, as expected.
 
 ### 13. Go live
-1. **Run manual full backups, repo1 and then repo2** (required). Start repo1, carry on with the next steps,
-   and start repo2 once repo1 has finished. Check later that both completed and that repo1 usage dropped. The
+1. **Run manual full backups, repo1 and then repo2** (required). First check that no backup is running: a
+   scheduled one that started after the load can take as long as a full, and the manual full then fails with
+   `unable to acquire lock`. Start repo1, carry on with the next steps, and start repo2 once repo1 has finished. Check later that both completed and that repo1 usage dropped. The
    commands and the reasons are in [Backups and WAL after a load](#backups-and-wal-after-a-load).
 2. Scale the apps back up. In WSL, logged in with `oc`:
    ```bash
@@ -456,9 +469,9 @@ Applies to every load into farmsprod, dry run or real. Figures are as of 2026-11
   oc get job -n e980f4-prod | grep -E 'repo[12]-.*Running'
   ```
   Both commands were run on 2026-11-26. Start early enough for repo1 to finish before the 17:00 Vancouver
-  differential, and repo2 before its 19:00 differential. The first scheduled differential after a load takes
-  about as long as a full (39 minutes for repo2 on 2026-11-27), so after 17:00 (repo1) or 19:00 (repo2), check
-  that it has finished before starting a manual full.
+  differential, and repo2 before its 19:00 differential. The first scheduled backup after a load, incremental or
+  differential, takes about as long as a full (39 minutes for the repo2 differential on 2026-11-27, 46 minutes for
+  the 13:00 repo1 incremental on 2026-12-10), so check that it has finished before starting a manual full.
 - **Other scheduled backups** (Vancouver time): repo1 incrementals run at 01:00, 05:00, 09:00 and 13:00, and
   repo2 incrementals at 03:00, 07:00, 11:00 and 15:00. The 11:00 repo2 incremental succeeded on 2026-11-26
   while a manual repo1 full was running.
