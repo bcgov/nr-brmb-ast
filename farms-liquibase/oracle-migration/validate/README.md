@@ -18,4 +18,5 @@ Notes
   the Liquibase changeset `01_00_00/00/farms/farm_sga_seq_correct` fixes it, so it must pass after Liquibase.
   Expect that one FAIL at step 10 of the runbook (`../README.md`) and none at step 12. Run the printed `setval` by
   hand only if Liquibase is skipped.
-- Row counts after Liquibase should still match: the 02_dml scripts are no-ops on PROD-derived data.
+- Row counts after Liquibase should still match, except where Liquibase inserts settings that Oracle doesn't have
+  (see step 12 of the runbook).
