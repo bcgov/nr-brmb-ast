@@ -9,6 +9,11 @@
             "include": {
                 "file": "releases/01_00_xx/01_00_01/00/cra_import_submitter.sql"
             }
+        },
+        {
+            "include": {
+                "file": "releases/01_00_xx/01_00_01/00/schema_drift_fixes.sql"
+            }
         }
     ]
 }
