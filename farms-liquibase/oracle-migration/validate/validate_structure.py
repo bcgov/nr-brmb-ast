@@ -66,6 +66,15 @@ diff("tables", exp_tables, act_tables)
 # a table with no expected entry is excluded from the column check
 miss_cols = {t: sorted(exp_cols[t] - act_cols.get(t, set())) for t in exp_cols if t in act_tables}
 miss_cols = {t: c for t, c in miss_cols.items() if c}
+# Liquibase drops these Oracle columns (AS-4101), so their absence is expected only once it has run
+if "databasechangelog" in act_tables:
+    dropped = {"farm_users": {"source_directory", "account_name"}}
+    for t, cols in dropped.items():
+        gone = sorted(cols & set(miss_cols.get(t, [])))
+        if gone:
+            r.info(f"columns: dropped by Liquibase from {t}", str(gone))
+            miss_cols[t] = [c for c in miss_cols[t] if c not in cols]
+    miss_cols = {t: c for t, c in miss_cols.items() if c}
 r.check(not miss_cols, "columns: every expected column present", str(dict(list(miss_cols.items())[:8])) if miss_cols else "")
 extra_cols = {t: sorted(act_cols[t] - exp_cols[t]) for t in exp_cols if t in act_cols and act_cols[t] - exp_cols[t]}
 if extra_cols:
