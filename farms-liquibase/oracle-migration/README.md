@@ -23,17 +23,17 @@ Replace these placeholders with your own values. Don't commit the real ones, thi
 | # | Step | Dry run | Real run estimate | Real run 2026-12-10 |
 |---|---|---|---|---|
 | 1 | Clear the `FARM` schema on the temporary Oracle server | Not timed | Not estimated; done before the dump arrives | Not timed |
-| 2 | Scale the PROD apps to 0 | Not timed (a single command) | Under 1m | Not timed |
-| 3 | Wipe farmsprod, `check_empty.py` | The drop script took 6s; `check_empty.py` takes seconds | Same: under 1m | Not timed |
-| 4 | DBA runs `expdp` on Oracle PROD | 1m41s on QA (serial, statistics excluded) | At least 1h (a guess: the DBA's turnaround is unknown) | Not recorded |
-| 5 | Copy dump from the shared drive to the temporary Oracle server | 2m30s for a 1.04 GB test file, direct. (About 20m for 19.6 GB in the earlier copy to `<temporary-oracle-server>`.) | About 47m for 19.6 GB at the direct-copy rate | Not recorded |
+| 2 | Scale the PROD apps to 0 | Not timed (a single command) | Under 1m | Under 1m |
+| 3 | Wipe farmsprod, `check_empty.py` | The drop script took 6s; `check_empty.py` takes seconds | Same: under 1m | Under 1m |
+| 4 | DBA runs `expdp` on Oracle PROD | 1m41s on QA (serial, statistics excluded) | Unknown | Under 10m |
+| 5 | Copy dump from the shared drive to the temporary Oracle server | 2m30s for a 1.04 GB test file, direct. (About 20m for 19.6 GB in the earlier copy to `<temporary-oracle-server>`.) | About 47m for 19.6 GB at the direct-copy rate | 1 hour |
 | 6 | `impdp` into temporary Oracle server | about 7m | Same: about 7m | 4m10s |
 | 7 | Run the 2.44.7 data scripts on the temporary Oracle server | Not done in the dry runs | 10m (allowed; the scripts run in seconds) | A few minutes; no errors |
 | 8 | Export the ora2pg schema and diff it | `export_schema.sh` about 1m30s (2026-11-18); the diff takes seconds | Same: about 1m30s | About 1m30s |
 | 9a | ora2pg data load | 71m in runs 1 and 2; **27m in run 3** (1m schema create, 26m copy) | About 27m, scales with row count (51.8M in the dry run) | **38m** for 9a to 9d together |
-| 9b | ora2pg indexes (183) | 16m40s, 18m28s; **2m20s in run 3** | About 2m20s, scales with data | In 9a |
-| 9c | ora2pg constraints (1,555 statements) | 9m44s, 9m09s; **2m29s in run 3** | About 2m30s, scales with data | In 9a |
-| 9d | ora2pg FKs (183) | 6m14s, 4m24s; **56s in run 3** | About 1m, scales with data | In 9a |
+| 9b | ora2pg indexes (183) | 16m40s, 18m28s; **2m20s in run 3** | About 2m20s, scales with data | Combined above|
+| 9c | ora2pg constraints (1,555 statements) | 9m44s, 9m09s; **2m29s in run 3** | About 2m30s, scales with data | Combined above |
+| 9d | ora2pg FKs (183) | 6m14s, 4m24s; **56s in run 3** | About 1m, scales with data | Combined above|
 | 10 | Validators | `validate_counts.sh` 27s in run 2 (1m10s in run 1), the rest is seconds | Same: under 1m | Under 1m |
 | 11 | Liquibase | Whole workflow 5m01s in run 2 (Job 3m35s), 4m01s in run 3 (Job 2m33s) | About 4 to 5 min | 4m04s |
 | 12 | Validators again | about 1m10s | Same: about 1m | Under 1m |
