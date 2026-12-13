@@ -4,12 +4,17 @@ import static org.junit.jupiter.api.Assertions.*;
 import static ca.bc.gov.srm.farm.chefs.database.ChefsSubmissionStatusCodes.*;
 
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -24,15 +29,14 @@ import ca.bc.gov.srm.farm.chefs.resource.optOut.OptOutSubmissionDataResource;
 import ca.bc.gov.srm.farm.chefs.resource.submission.*;
 import ca.bc.gov.srm.farm.configuration.ConfigurationKeys;
 import ca.bc.gov.srm.farm.configuration.ConfigurationUtility;
-import ca.bc.gov.srm.farm.crm.CrmConstants;
 import ca.bc.gov.srm.farm.crm.CrmRestApiDao;
 import ca.bc.gov.srm.farm.crm.resource.*;
 import ca.bc.gov.srm.farm.dao.ChefsDatabaseDAO;
 import ca.bc.gov.srm.farm.dao.OptOutSubmissionDAO;
+import ca.bc.gov.srm.farm.dao.OptOutSubmissionDAO.AccountHandoff;
 import ca.bc.gov.srm.farm.domain.Client;
 import ca.bc.gov.srm.farm.domain.chefs.ChefsSubmission;
 import ca.bc.gov.srm.farm.exception.ServiceException;
-import ca.bc.gov.srm.farm.rest.RestResource;
 
 /** Local tests only: no Oracle, CHEFS or CORE connections or credentials. */
 public class OptOutSubmissionTest {
@@ -92,6 +96,7 @@ public class OptOutSubmissionTest {
     SubmissionParentResource<OptOutSubmissionDataResource> metadata = new SubmissionParentResource<>();
     metadata.setSubmissionGuid(guid);
     metadata.setDraft(false);
+    metadata.setCreatedAt(Date.from(Instant.parse("2026-12-04T03:00:00Z")));
     metadata.setSubmission(submission);
     return metadata;
   }
@@ -254,170 +259,44 @@ public class OptOutSubmissionTest {
     assertEquals("RD", data.getRepresentativeSignatureDate());
   }
 
-  @Test void corePatchContainsOnlyTheEnrolmentStatus() {
-    CrmEnrolmentStatusUpdateResource patch = new CrmEnrolmentStatusUpdateResource();
-    patch.setEnrolmentStatusCode(CrmConstants.ENROLMENT_STATUS_CODE_OPTED_OUT);
-    JsonNode json = new ObjectMapper().valueToTree(patch);
-    assertEquals(1, json.size());
-    assertEquals(865520001, json.path("vsi_enrolmentstatus").asInt());
+  @Test void accountPatchContainsOnlyTheFlowInputs() {
+    JsonNode json = new ObjectMapper().valueToTree(
+        new CrmAccountOptOutUpdateResource(LocalDate.of(2026, 12, 3), "year-2027"));
+    assertEquals(3, json.size());
+    assertTrue(json.path("vsi_quitagristabilityprogram").booleanValue());
+    assertEquals("2026-12-03T08:00:00Z", json.path("vsi_quitagristabilityprogramdate").textValue());
+    assertEquals("/vsi_programyears(year-2027)",
+        json.path("vsi_QuitAgristabilityProgramYearApplied@odata.bind").textValue());
   }
 
-  @Test void updatesTheSelectedEnrolmentAndRecordsProcessed() throws Exception {
-    Harness processor = new Harness(ChefsConstants.USER_TYPE_BASIC_BCEID, new Reservations());
-    processor.processSubmission(submission("request-1", validData()));
-    assertEquals(2027, processor.crm.requestedYear);
-    assertEquals(ENROLMENT_ID, processor.crm.updatedId);
-    assertEquals(1, processor.crm.updates);
-    assertEquals(PROCESSED, processor.getSubmissionRecordMap().get("request-1").getSubmissionStatusCode());
-    assertEquals("Y", processor.getSubmissionRecordMap().get("request-1").getBceidFormInd());
-    assertEquals("request-1", processor.reservations.owners.get(ENROLMENT_ID));
-    assertEquals(0, processor.crm.validationTasks);
-  }
-
-  @Test void filesPdfAndResumesAfterFailureWithoutASecondTask() throws Exception {
+  @Test void filesPdfAndResumesAfterFailureWithoutUpdatingTheAccountAgain() throws Exception {
     Harness processor = new Harness(ChefsConstants.USER_TYPE_BASIC_BCEID, new Reservations());
     processor.crm.failFiling = true;
     assertThrows(ServiceException.class, () -> processor.processSubmission(submission("request", validData())));
-    assertEquals(SUBMITTED, processor.getSubmissionRecordMap().get("request").getSubmissionStatusCode());
+    assertEquals(1, processor.crm.updates);
+    assertEquals(0, processor.crm.pdfsFiled);
+
     processor.crm.failFiling = false;
     processor.processSubmission(submission("request", validData()));
-    assertEquals(1, processor.crm.tasksCreated);
-    assertEquals(1, processor.crm.queueItemsCreated);
-    assertEquals("2027 OPT OUT 12345678", processor.crm.task.getSubject());
-    assertTrue(processor.crm.task.getDescription().contains("No longer farming"));
-    assertTrue(processor.crm.task.getDescription().endsWith(ChefsConstants.URL_VIEW_CHEFS_SUBMISSION_FORM + "request"));
-    assertEquals(processor.crm.task.getObjectIdTaskDataBind(), processor.crm.note.getObjectid_account());
-    assertEquals("2027_Opt Out_12345678_Form.pdf", processor.crm.note.getFilename());
-    assertEquals("JVBERg==", processor.crm.note.getDocumentbody());
     assertEquals(PROCESSED, processor.getSubmissionRecordMap().get("request").getSubmissionStatusCode());
-  }
-
-  @Test void retriesQueueFailureWithTheSavedTask() throws Exception {
-    Harness processor = new Harness(ChefsConstants.USER_TYPE_BASIC_BCEID, new Reservations());
-    processor.crm.failBeforeQueueing = true;
-    assertThrows(ServiceException.class, () -> processor.processSubmission(submission("request", validData())));
-
-    String taskId = processor.crm.task.getActivityId();
-    assertEquals(taskId, processor.getSubmissionRecordMap().get("request").getMainTaskGuid());
-    assertEquals(0, processor.crm.queueItemsCreated);
-    assertEquals(0, processor.crm.pdfsFiled);
-
-    processor.crm.failBeforeQueueing = false;
-    processor.processSubmission(submission("request", validData()));
-    assertSingleFiledTask(processor, taskId);
-  }
-
-  @Test void missingQueuePreventsPdfFilingAndAllowsRetry() throws Exception {
-    Harness processor = new Harness(ChefsConstants.USER_TYPE_BASIC_BCEID, new Reservations());
-    processor.crm.queueMissing = true;
-
-    ServiceException error = assertThrows(ServiceException.class,
-        () -> processor.processSubmission(submission("request", validData())));
-    assertEquals("Opt Out queue was not found: " + ConfigurationKeys.CRM_QUEUES_OPT_OUT, error.getMessage());
-    ChefsSubmission record = processor.getSubmissionRecordMap().get("request");
-    assertEquals(SUBMITTED, record.getSubmissionStatusCode());
-    assertNull(record.getMainTaskGuid());
-    assertEquals(Integer.valueOf(CrmConstants.ENROLMENT_STATUS_CODE_OPTED_OUT),
-        processor.crm.enrolment.getEnrolmentStatusCode());
-    assertEquals(0, processor.crm.tasksCreated);
-    assertEquals(0, processor.crm.queueItemsCreated);
-    assertEquals(0, processor.pdfsRendered);
-    assertEquals(0, processor.crm.pdfsFiled);
-
-    processor.crm.queueMissing = false;
-    processor.processSubmission(submission("request", validData()));
-
-    assertSingleFiledTask(processor, processor.crm.task.getActivityId());
-    assertEquals(1, processor.crm.updates);
-    assertEquals(1, processor.pdfsRendered);
-  }
-
-  @Test void retriesLostQueueResponseWithoutQueueingTwice() throws Exception {
-    Harness processor = new Harness(ChefsConstants.USER_TYPE_BASIC_BCEID, new Reservations());
-    processor.crm.loseQueueResponse = true;
-    assertThrows(ServiceException.class, () -> processor.processSubmission(submission("request", validData())));
-
-    String taskId = processor.crm.task.getActivityId();
-    assertEquals(1, processor.crm.queueItemsCreated);
-    assertEquals(0, processor.crm.pdfsFiled);
-
-    processor.processSubmission(submission("request", validData()));
-    assertSingleFiledTask(processor, taskId);
-  }
-
-  @Test void retriesLostTaskResponseWithoutCreatingAnotherTask() throws Exception {
-    Harness processor = new Harness(ChefsConstants.USER_TYPE_BASIC_BCEID, new Reservations());
-    processor.crm.loseTaskResponse = true;
-    assertThrows(ServiceException.class, () -> processor.processSubmission(submission("request", validData())));
-
-    String taskId = processor.crm.task.getActivityId();
     assertNull(processor.getSubmissionRecordMap().get("request").getMainTaskGuid());
-    assertEquals(0, processor.crm.queueItemsCreated);
-
-    processor.processSubmission(submission("request", validData()));
-    assertSingleFiledTask(processor, taskId);
-  }
-
-  private void assertSingleFiledTask(Harness processor, String taskId) {
-    ChefsSubmission record = processor.getSubmissionRecordMap().get("request");
-    assertEquals(PROCESSED, record.getSubmissionStatusCode());
-    assertEquals(taskId, record.getMainTaskGuid());
-    assertEquals(1, processor.crm.tasksCreated);
-    assertEquals(1, processor.crm.queueItemsCreated);
+    assertEquals(Integer.valueOf(2027), processor.crm.requestedYear);
+    assertEquals(AccountHandoff.ACKNOWLEDGED, processor.reservations.handoffs.get(ENROLMENT_ID));
+    assertEquals(1, processor.crm.updates);
     assertEquals(1, processor.crm.pdfsFiled);
+    assertEquals("/accounts(sample-account)", processor.crm.note.getObjectid_account());
+    assertEquals("2027_Opt Out_12345678_Form.pdf", processor.crm.note.getFilename());
   }
 
-  @Test void internalSubmissionsFileThePdfWithoutCreatingAnExternalTask() throws Exception {
-    Harness processor = new Harness(ChefsConstants.USER_TYPE_IDIR, new Reservations());
-    OptOutSubmissionDataResource data = validData();
-    data.setOrigin("internal");
-    data.setInternalMethod("chefsForm");
-    data.setEnvironment("DEV");
-    processor.processSubmission(submission("internal", data));
-    assertNull(processor.crm.task);
-    assertNotNull(processor.crm.note);
-    assertEquals(PROCESSED, processor.getSubmissionRecordMap().get("internal").getSubmissionStatusCode());
-  }
-
-  @Test void deathOfParticipantUsesDopSubject() throws Exception {
+  @Test void missingSubmissionDateRoutesToValidationBeforeAnyAccountUpdate() throws Exception {
     Harness processor = new Harness(ChefsConstants.USER_TYPE_BASIC_BCEID, new Reservations());
-    OptOutSubmissionDataResource data = validData();
-    data.setReasonForCancelling("deathOfParticipant");
-    data.setOnBehalfOfParticipant("yes");
-    data.setRepresentativeSignature("SAMPLE");
-    data.setSignatureFirstName("Sample");
-    data.setSignatureLastName("Executor");
-    data.setRepresentativeSignatureDate("2026/10/29");
-    data.setHowDoYouKnowTheParticipant("Executor");
-    data.setSimplefile(new ObjectMapper().readTree("[{\"name\":\"certificate.pdf\"}]"));
-    processor.processSubmission(submission("request", data));
-    assertEquals("2027 DOP 12345678", processor.crm.task.getSubject());
-    assertTrue(processor.crm.task.getDescription().contains("Death of participant"));
-  }
-
-  @Test void taskDescriptionIncludesTrimmedCancellationDetailsAndSubmissionLink() throws Exception {
-    Harness processor = new Harness(ChefsConstants.USER_TYPE_BASIC_BCEID, new Reservations());
-    OptOutSubmissionDataResource data = validData();
-    data.setReasonForCancelling("otherSpecify");
-    data.setPleaseDescribeTheSpecificReasonForCancelling("  Transferred the operation to a family member.  ");
-
-    processor.processSubmission(submission("request-with-details", data));
-
-    assertEquals("Other (specify)\nTransferred the operation to a family member.\n"
-        + "https://chefs.example.com/app/form/view?s=request-with-details",
-        processor.crm.task.getDescription());
-  }
-
-  @Test void taskDescriptionOmitsWhitespaceOnlyCancellationDetails() throws Exception {
-    Harness processor = new Harness(ChefsConstants.USER_TYPE_BASIC_BCEID, new Reservations());
-    OptOutSubmissionDataResource data = validData();
-    data.setReasonForCancelling("noLongerFarming");
-    data.setPleaseDescribeTheSpecificReasonForCancelling(" \t\n ");
-
-    processor.processSubmission(submission("request-with-blank-details", data));
-
-    assertEquals("No longer farming\nhttps://chefs.example.com/app/form/view?s=request-with-blank-details",
-        processor.crm.task.getDescription());
+    SubmissionParentResource<OptOutSubmissionDataResource> metadata = submission("request", validData());
+    metadata.setCreatedAt(null);
+    processor.processSubmission(metadata);
+    assertEquals(INVALID, processor.getSubmissionRecordMap().get("request").getSubmissionStatusCode());
+    assertEquals(0, processor.crm.updates);
+    assertEquals(0, processor.crm.pdfsFiled);
+    assertTrue(processor.reservations.owners.isEmpty());
   }
 
   @Test void preventsAnotherFormFromOptingOutTheSameParticipantYear() throws Exception {
@@ -437,7 +316,6 @@ public class OptOutSubmissionTest {
     Harness processor = new Harness(ChefsConstants.USER_TYPE_BASIC_BCEID, new Reservations());
     processor.processSubmission(submission("request-1", validData()));
     processor.crm.enrolment.setVsi_participantprogramyearid("22222222-2222-4222-8222-222222222222");
-    processor.crm.enrolment.setEnrolmentStatusCode(0);
     OptOutSubmissionDataResource nextYear = validData();
     nextYear.setIWouldLikeToOptOutOfAgriStabilityForFollowingProgramYear("2026");
     processor.processSubmission(submission("request-2", nextYear));
@@ -465,33 +343,73 @@ public class OptOutSubmissionTest {
     }
   }
 
-  @Test void retriesAfterCoreAppliedAnUpdateButTheResponseWasLost() throws Exception {
+  @Test void aLostAccountResponseRequiresReconciliationEvenIfTheAccountChanges() throws Exception {
     Harness processor = new Harness(ChefsConstants.USER_TYPE_BASIC_BCEID, new Reservations());
     processor.crm.failAfterApplying = true;
     assertThrows(ServiceException.class, () -> processor.processSubmission(submission("request", validData())));
     assertEquals("request", processor.reservations.owners.get(ENROLMENT_ID));
+    assertEquals(AccountHandoff.PENDING, processor.reservations.handoffs.get(ENROLMENT_ID));
+
+    processor.crm.failAfterApplying = false;
+    ServiceException error = assertThrows(ServiceException.class,
+        () -> processor.processSubmission(submission("request", validData())));
+    assertTrue(error.getMessage().contains("needs reconciliation"));
+    assertEquals(1, processor.crm.updates);
+    assertEquals(0, processor.crm.pdfsFiled);
+  }
+
+  @Test void anAcknowledgedHandoffCanResumePdfFilingAfterStaffReconciliation() throws Exception {
+    Harness processor = new Harness(ChefsConstants.USER_TYPE_BASIC_BCEID, new Reservations());
+    processor.crm.failAfterApplying = true;
+    assertThrows(ServiceException.class, () -> processor.processSubmission(submission("request", validData())));
+
+    processor.reservations.acknowledgeAccountHandoff(null, ENROLMENT_ID);
     processor.crm.failAfterApplying = false;
     processor.processSubmission(submission("request", validData()));
     assertEquals(PROCESSED, processor.getSubmissionRecordMap().get("request").getSubmissionStatusCode());
     assertEquals(1, processor.crm.updates);
+    assertEquals(1, processor.crm.pdfsFiled);
   }
 
-  @Test void retriesAfterCoreFailureBeforeItAppliedTheUpdate() throws Exception {
+  @Test void matchingAccountValuesDoNotSuppressTheFirstHandoff() throws Exception {
     Harness processor = new Harness(ChefsConstants.USER_TYPE_BASIC_BCEID, new Reservations());
-    processor.crm.failBeforeApplying = true;
-    assertThrows(ServiceException.class, () -> processor.processSubmission(submission("request", validData())));
-    processor.crm.failBeforeApplying = false;
+    ObjectMapper mapper = new ObjectMapper();
+    processor.crm.account = mapper.convertValue(mapper.createObjectNode()
+        .put("accountid", "sample-account")
+        .put("vsi_quitagristabilityprogram", true)
+        .put("vsi_quitagristabilityprogramdate", "2026-12-03T08:00:00Z")
+        .put("_vsi_quitagristabilityprogramyearapplied_value", "year-2027"), CrmAccountResource.class);
     processor.processSubmission(submission("request", validData()));
-    assertEquals(PROCESSED, processor.getSubmissionRecordMap().get("request").getSubmissionStatusCode());
     assertEquals(1, processor.crm.updates);
+    assertEquals(AccountHandoff.ACKNOWLEDGED, processor.reservations.handoffs.get(ENROLMENT_ID));
   }
 
-  @Test void anAlreadyOptedOutEnrolmentDoesNotNeedAnotherPatch() throws Exception {
+  @Test void resumesASavedLegacyTaskWithoutSendingAnAccountPatch() throws Exception {
+    for (boolean alreadyQueued : new boolean[] { false, true }) {
+      Harness processor = new Harness(ChefsConstants.USER_TYPE_BASIC_BCEID, new Reservations());
+      ChefsSubmission record = processor.seedLegacySubmission("request", "legacy-task");
+      if (alreadyQueued) processor.crm.queuedTaskId = "legacy-task";
+
+      processor.processSubmission(submission("request", validData()));
+      assertEquals(PROCESSED, record.getSubmissionStatusCode());
+      assertEquals("legacy-task", processor.crm.queuedTaskId);
+      assertEquals(alreadyQueued ? 0 : 1, processor.crm.queueWrites);
+      assertEquals(0, processor.crm.updates);
+      assertEquals(1, processor.crm.pdfsFiled);
+    }
+  }
+
+  @Test void recoversALegacyTaskCreatedBeforeItsGuidWasSaved() throws Exception {
     Harness processor = new Harness(ChefsConstants.USER_TYPE_BASIC_BCEID, new Reservations());
-    processor.crm.enrolment.setEnrolmentStatusCode(CrmConstants.ENROLMENT_STATUS_CODE_OPTED_OUT);
+    ChefsSubmission record = processor.seedLegacySubmission("request", null);
+    processor.crm.legacyTaskId = UUID.nameUUIDFromBytes(
+        "farms-opt-out-task:request".getBytes(StandardCharsets.UTF_8)).toString();
+
     processor.processSubmission(submission("request", validData()));
-    assertEquals(PROCESSED, processor.getSubmissionRecordMap().get("request").getSubmissionStatusCode());
+    assertEquals(processor.crm.legacyTaskId, record.getMainTaskGuid());
+    assertEquals(processor.crm.legacyTaskId, processor.crm.queuedTaskId);
     assertEquals(0, processor.crm.updates);
+    assertEquals(PROCESSED, record.getSubmissionStatusCode());
   }
 
   @Test void doesNotProcessDraftsDeletedOrPreviouslyProcessedSubmissions() throws Exception {
@@ -558,6 +476,14 @@ public class OptOutSubmissionTest {
   private static class Reservations extends OptOutSubmissionDAO {
     final Map<String, String> owners = new HashMap<>();
     final Map<Integer, String> targets = new HashMap<>();
+    final Map<String, AccountHandoff> handoffs = new HashMap<>();
+    @Override public AccountHandoff readAccountHandoff(Connection c, String id) { return handoffs.get(id); }
+    @Override public boolean startAccountHandoff(Connection c, String id) {
+      return handoffs.putIfAbsent(id, AccountHandoff.PENDING) == null;
+    }
+    @Override public void acknowledgeAccountHandoff(Connection c, String id) {
+      assertTrue(handoffs.replace(id, AccountHandoff.PENDING, AccountHandoff.ACKNOWLEDGED));
+    }
     @Override public String readEnrolmentForSubmission(Connection c, Integer id) { return targets.get(id); }
     @Override public String claimEnrolment(Connection c, String enrolment, Integer id, String guid, String user) {
       if (!owners.containsKey(enrolment)) { owners.put(enrolment, guid); targets.put(id, enrolment); }
@@ -579,6 +505,12 @@ public class OptOutSubmissionTest {
         }
       };
     }
+    ChefsSubmission seedLegacySubmission(String guid, String taskId) throws Exception {
+      ChefsSubmission record = newSubmissionRecord(guid);
+      record.setMainTaskGuid(taskId);
+      reservations.claimEnrolment(null, ENROLMENT_ID, record.getSubmissionId(), guid, "test");
+      return record;
+    }
     @Override protected String generatePdf(SubmissionParentResource<OptOutSubmissionDataResource> metadata, String filename) {
       pdfsRendered++;
       return "JVBERg==";
@@ -595,51 +527,32 @@ public class OptOutSubmissionTest {
   private static class FakeCore extends CrmRestApiDao {
     CrmAccountResource account = new CrmAccountResource();
     CrmEnrolmentResource enrolment = new CrmEnrolmentResource();
-    int updates; int validationTasks; Integer requestedYear; String updatedId;
-    boolean failAfterApplying; boolean failBeforeApplying;
+    int updates; int validationTasks; Integer requestedYear;
+    boolean failAfterApplying;
     FakeCore() { account.setAccountid("sample-account"); enrolment.setVsi_participantprogramyearid(ENROLMENT_ID); }
-    CrmTaskResource task;
     CrmAccountAnnotationResource note;
-    int tasksCreated;
-    int queueItemsCreated;
     int pdfsFiled;
-    CrmQueueItemResource queuedItem;
-    boolean queueMissing;
-    boolean failBeforeQueueing;
-    boolean loseQueueResponse;
-    boolean loseTaskResponse;
     boolean failFiling;
+    String legacyTaskId;
+    String queuedTaskId;
+    int queueWrites;
+    @Override public CrmTaskResource getTask(String id) {
+      if (!id.equals(legacyTaskId)) return null;
+      CrmTaskResource task = new CrmTaskResource();
+      task.setActivityId(id);
+      return task;
+    }
     @Override public CrmQueueResource getQueueByName(String name) {
-      assertEquals(ConfigurationKeys.CRM_QUEUES_OPT_OUT, name);
-      if (queueMissing) return null;
       CrmQueueResource queue = new CrmQueueResource();
       queue.setQueueId("opt-out-queue");
       return queue;
     }
-    @Override public CrmTaskResource getTask(String id) {
-      return task != null && id.equals(task.getActivityId()) ? task : null;
-    }
-    @Override public CrmQueueItemResource getQueueItemByTaskId(String id) {
-      assertEquals(task.getActivityId(), id);
-      return queuedItem;
-    }
-    @Override public void post(RestResource value, String url) throws ServiceException {
-      if (value instanceof CrmTaskResource) {
-        task = (CrmTaskResource) value;
-        tasksCreated++;
-        if (loseTaskResponse) throw new ServiceException("Simulated lost task response");
-        return;
+    @Override public void ensureTaskQueued(String id, String queueId) {
+      assertEquals("opt-out-queue", queueId);
+      if (!id.equals(queuedTaskId)) {
+        queuedTaskId = id;
+        queueWrites++;
       }
-      assertTrue(value instanceof CrmQueueItemResource, "Unexpected CRM POST: " + url);
-      if (failBeforeQueueing) throw new ServiceException("Simulated failure before queueing");
-      CrmQueueItemResource item = (CrmQueueItemResource) value;
-      assertEquals("/queues(opt-out-queue)", item.getQueueIdDataBind());
-      assertEquals("/tasks(" + task.getActivityId() + ")", item.getObjectIdTaskDataBind());
-      assertEquals(task.getActivityId(), item.getQueueItemId());
-      queuedItem = new ObjectMapper().convertValue(
-          java.util.Collections.singletonMap("_queueid_value", "opt-out-queue"), CrmQueueItemResource.class);
-      queueItemsCreated++;
-      if (loseQueueResponse) throw new ServiceException("Simulated lost queue response");
     }
     @Override public <T> T uploadFileToNote(T value) throws ServiceException {
       if (failFiling) throw new ServiceException("Simulated PDF filing failure");
@@ -653,9 +566,11 @@ public class OptOutSubmissionTest {
       CrmProgramYearResource resource = new CrmProgramYearResource(); resource.setVsi_programyearid("year-" + year); return resource;
     }
     @Override public CrmEnrolmentResource getEnrolment(String yearId, String accountId) { return enrolment; }
-    @Override public void updateEnrolmentStatus(String id, Integer status) throws ServiceException {
-      if (failBeforeApplying) throw new ServiceException("Simulated connection failure");
-      updates++; updatedId = id; enrolment.setEnrolmentStatusCode(status);
+    @Override public void updateAccountOptOut(String id, LocalDate date, String yearId) throws ServiceException {
+      assertEquals(account.getAccountid(), id);
+      assertEquals(LocalDate.of(2026, 12, 3), date);
+      assertEquals("year-" + requestedYear, yearId);
+      updates++;
       if (failAfterApplying) throw new ServiceException("Simulated lost response");
     }
     @Override public CrmValidationErrorResource getValidationErrorBySubmissionGuid(String guid) { return null; }

@@ -18,6 +18,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
@@ -39,6 +41,7 @@ import ca.bc.gov.srm.farm.crm.resource.CrmQueueResource;
 import ca.bc.gov.srm.farm.crm.resource.CrmTaskResource;
 import ca.bc.gov.srm.farm.crm.resource.CrmValidationErrorResource;
 import ca.bc.gov.srm.farm.dao.OptOutSubmissionDAO;
+import ca.bc.gov.srm.farm.dao.OptOutSubmissionDAO.AccountHandoff;
 import ca.bc.gov.srm.farm.domain.Client;
 import ca.bc.gov.srm.farm.domain.chefs.ChefsSubmission;
 import ca.bc.gov.srm.farm.exception.ServiceException;
@@ -80,10 +83,17 @@ public class OptOutSubmissionProcessor extends ChefsSubmissionProcessor<OptOutSu
       errors.add("No CORE enrolment exists for the selected participant and program year.");
       return recordValidationFailure(record, account, data, errors, INVALID);
     }
+    if (metadata.getCreatedAt() == null) {
+      errors.add("The CHEFS submission date is missing.");
+      return recordValidationFailure(record, account, data, errors, INVALID);
+    }
+    LocalDate optOutDate = metadata.getCreatedAt().toInstant()
+        .atZone(ZoneId.of("America/Vancouver")).toLocalDate();
     String enrolmentId = UUID.fromString(enrolment.getVsi_participantprogramyearid()).toString();
     String owner;
+    String previous;
     try {
-      String previous = optOutDao.readEnrolmentForSubmission(connection, record.getSubmissionId());
+      previous = optOutDao.readEnrolmentForSubmission(connection, record.getSubmissionId());
       if (previous != null && !previous.equals(enrolmentId)) {
         errors.add("This request already started processing a different participant or program year. Staff review is required.");
         return recordValidationFailure(record, account, data, errors, INVALID);
@@ -97,38 +107,23 @@ public class OptOutSubmissionProcessor extends ChefsSubmissionProcessor<OptOutSu
       return recordValidationFailure(record, account, data, errors, DUPLICATE);
     }
 
-    // Repeating this PATCH after a timeout is safe; an already-applied status is left alone.
-    if (!Integer.valueOf(CrmConstants.ENROLMENT_STATUS_CODE_OPTED_OUT).equals(enrolment.getEnrolmentStatusCode())) {
-      crmDao.updateEnrolmentStatus(enrolmentId, CrmConstants.ENROLMENT_STATUS_CODE_OPTED_OUT);
+    AccountHandoff handoff = optOutDao.readAccountHandoff(connection, enrolmentId);
+    if (handoff == AccountHandoff.PENDING) {
+      throw new ServiceException("CORE Account Opt Out update needs reconciliation before retrying.");
     }
-
-    // External submissions go to the Opt Out queue for staff follow-up.
-    if (!FIELD_VALUE_ORIGIN_INTERNAL.equals(data.getOrigin())) {
-      String queueName = configUtil.getValue(ConfigurationKeys.CRM_QUEUES_OPT_OUT);
-      CrmQueueResource queue = crmDao.getQueueByName(queueName);
-      if (queue == null) {
-        throw new ServiceException("Opt Out queue was not found: " + queueName);
+    if (handoff == null && !resumeLegacyTask(record, previous != null)) {
+      if (previous != null && Integer.valueOf(CrmConstants.ENROLMENT_STATUS_CODE_OPTED_OUT)
+          .equals(enrolment.getEnrolmentStatusCode())) {
+        throw new ServiceException("An earlier Opt Out attempt may have updated CORE. Reconcile it before retrying.");
       }
-
-      String taskId = record.getMainTaskGuid();
-      if (taskId == null) {
-        // The same request uses the same CORE primary key even if the create response is lost.
-        taskId = UUID.nameUUIDFromBytes(("farms-opt-out-task:" + guid).getBytes(StandardCharsets.UTF_8)).toString();
-        if (crmDao.getTask(taskId) == null) {
-          String kind = "deathOfParticipant".equals(data.getReasonForCancelling()) ? "DOP" : "OPT OUT";
-          String subject = String.format("%s %s %s", data.getYear(), kind, data.getParticipantPin());
-          String details = data.getPleaseDescribeTheSpecificReasonForCancelling();
-          String reason = data.getCancellationReasonLabel() + (nonBlank(details) ? "\n" + details.trim() : "");
-          String description = reason + "\n" + configUtil.getValue(ConfigurationKeys.CHEFS_UI_URL)
-              + ChefsConstants.URL_VIEW_CHEFS_SUBMISSION_FORM + guid;
-          crmDao.createTask(taskId, subject, description, account);
-        }
-        // Persist the task before queueing so a retry can resume with the same activity.
-        record.setMainTaskGuid(taskId);
-        createOrUpdateSubmission(record);
+      // Commit the attempt before calling CORE. A lost response cannot be retried automatically.
+      if (!optOutDao.startAccountHandoff(connection, enrolmentId)) return null;
+      try {
+        crmDao.updateAccountOptOut(account.getAccountid(), optOutDate, year.getVsi_programyearid());
+        optOutDao.acknowledgeAccountHandoff(connection, enrolmentId);
+      } catch (ServiceException e) {
+        throw new ServiceException("CORE Account Opt Out update needs reconciliation before retrying.", e);
       }
-      // A saved task ID can belong to a task that still needs to be queued.
-      crmDao.ensureTaskQueued(taskId, queue.getQueueId());
     }
 
     // File the PDF on the participant's CORE account for both internal and external submissions.
@@ -136,6 +131,28 @@ public class OptOutSubmissionProcessor extends ChefsSubmissionProcessor<OptOutSu
     record.setSubmissionStatusCode(PROCESSED);
     createOrUpdateSubmission(record);
     return null;
+  }
+
+  private boolean resumeLegacyTask(ChefsSubmission record, boolean hasPriorReservation) throws ServiceException {
+    String taskId = record.getMainTaskGuid();
+    if (taskId == null && hasPriorReservation) {
+      // The old processor could create its deterministic task before saving the GUID in FARMS.
+      String priorTaskId = UUID.nameUUIDFromBytes(
+          ("farms-opt-out-task:" + record.getSubmissionGuid()).getBytes(StandardCharsets.UTF_8)).toString();
+      if (crmDao.getTask(priorTaskId) != null) {
+        taskId = priorTaskId;
+        record.setMainTaskGuid(taskId);
+        createOrUpdateSubmission(record);
+      }
+    }
+    if (taskId == null) return false;
+
+    // A task already created by FARMS must finish through the old queue path.
+    String queueName = configUtil.getValue(ConfigurationKeys.CRM_QUEUES_OPT_OUT);
+    CrmQueueResource queue = crmDao.getQueueByName(queueName);
+    if (queue == null) throw new ServiceException("Opt Out queue was not found: " + queueName);
+    crmDao.ensureTaskQueued(taskId, queue.getQueueId());
+    return true;
   }
 
   private void fileSubmission(SubmissionParentResource<OptOutSubmissionDataResource> metadata, String accountId)

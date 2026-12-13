@@ -3,6 +3,7 @@ package ca.bc.gov.srm.farm.chefs;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
@@ -52,6 +53,7 @@ public class ChefsOptOutSubmissionTest extends ChefsSubmissionTest {
   private int year;
   private String enrolmentId;
   private Integer originalStatus;
+  private int accountUpdates;
 
   @Override protected String getChefsFormType() { return ChefsFormTypeCodes.OPT_OUT; }
 
@@ -59,6 +61,7 @@ public class ChefsOptOutSubmissionTest extends ChefsSubmissionTest {
   public void findFixture() throws Exception {
     submissions.clear();
     uploadedNotes.clear();
+    accountUpdates = 0;
     settings = ConfigurationUtility.getInstance();
     assertEquals("DEV", settings.getValue(ConfigurationKeys.ENVIRONMENT_NAME));
     pin = 3778842;
@@ -103,23 +106,13 @@ public class ChefsOptOutSubmissionTest extends ChefsSubmissionTest {
         if (findEligibleYear()) break;
       }
     }
-    String queue = settings.getValue(ConfigurationKeys.CRM_QUEUES_OPT_OUT);
-    assertAll("DEV prerequisites for successful filing",
-        () -> assertNotNull(enrolmentId, "A synthetic Individual fixture needs an eligible 2026 or 2027 enrolment"),
-        () -> assertTrue(template != null && !template.trim().isEmpty() && !"placeholder".equals(template),
-            "Configure the DEV CDOGS Opt Out template identifier"),
-        () -> {
-          assertNotNull(queue, "Configure the DEV CORE Opt Out queue");
-          assertNotNull(crmDao.getQueueByName(queue), "Configured Opt Out queue must exist in CORE DEV");
-        });
+    assertNotNull(enrolmentId, "A synthetic Individual fixture needs an eligible enrolment");
+    assertTrue(template != null && !template.trim().isEmpty() && !"placeholder".equals(template));
     ChefsSubmission accepted = submit(FIXTURE_SIN);
     assertEquals(ChefsSubmissionStatusCodes.PROCESSED, accepted.getSubmissionStatusCode());
     assertEquals(enrolmentId, reservation(accepted));
-    assertEquals(Integer.valueOf(CrmConstants.ENROLMENT_STATUS_CODE_OPTED_OUT), currentStatus());
-    CrmTaskResource task = crmDao.getTask(accepted.getMainTaskGuid());
-    assertEquals(year + " OPT OUT " + pin, task.getSubject());
-    assertTrue(task.getDescription().contains(accepted.getSubmissionGuid()));
-    assertQueue(task.getActivityId(), ConfigurationKeys.CRM_QUEUES_OPT_OUT);
+    assertEquals(1, accountUpdates);
+    assertNull(accepted.getMainTaskGuid());
     assertEquals(1, uploadedNotes.size());
     FiledNote pdf = crmDao.getResourceById(crmConfig.getAnnotationUrl(), uploadedNotes.get(0), FiledNote.class);
     assertEquals(accountId, pdf.account);
@@ -130,7 +123,8 @@ public class ChefsOptOutSubmissionTest extends ChefsSubmissionTest {
     assertValidation(duplicate, ChefsSubmissionStatusCodes.DUPLICATE);
     assertEquals(enrolmentId, reservation(accepted));
     assertEquals(1, uploadedNotes.size());
-    assertEquals(1, tasksFor(accepted.getSubmissionGuid()).size());
+    assertEquals(1, accountUpdates);
+    assertTrue(tasksFor(accepted.getSubmissionGuid()).isEmpty());
     assertTrue(tasksFor(duplicate.getSubmissionGuid()).isEmpty());
   }
 
@@ -178,7 +172,8 @@ public class ChefsOptOutSubmissionTest extends ChefsSubmissionTest {
     submissions.add(guid);
     ObjectNode wrapper = mapper.createObjectNode();
     ObjectNode metadata = wrapper.putObject("submission");
-    metadata.put("id", guid).put("draft", false).put("deleted", false);
+    metadata.put("id", guid).put("draft", false).put("deleted", false)
+        .put("createdAt", "2026-12-04T03:00:00Z");
     ObjectNode data = metadata.putObject("submission").putObject("data");
     data.put("participantName", "SAMPLE Farmer").put("agriStabilityAgriInvestPin", pin).put("sinNumber", sin);
     data.putObject("farmType").put("value", "individual").put("label", "Individual");
@@ -211,6 +206,14 @@ public class ChefsOptOutSubmissionTest extends ChefsSubmissionTest {
       // A successful Dataverse POST returns the new note URL. Record its exact ID for readback
       // and cleanup even if the DAO's subsequent GET fails.
       crmDao = new CrmRestApiDao() {
+        // The asynchronous flow is verified manually. Keep shared DEV Account state intact here.
+        @Override public void updateAccountOptOut(String id, LocalDate date, String programYearId) {
+          assertEquals(accountId, id);
+          assertEquals(LocalDate.of(2026, 12, 3), date);
+          assertEquals(yearId, programYearId);
+          accountUpdates++;
+        }
+
         @Override protected <T> T getResource(String url, JavaType type) throws ServiceException {
           String prefix = ChefsOptOutSubmissionTest.this.crmConfig.getAnnotationUrl() + "(";
           if (url.startsWith(prefix) && url.endsWith(")")) {
@@ -246,12 +249,6 @@ public class ChefsOptOutSubmissionTest extends ChefsSubmissionTest {
         }
       });
       cleanup.add(() -> {
-        ChefsSubmission record = chefsDatabaseDao.readSubmissionByGuid(conn, guid);
-        if (record != null && enrolmentId != null && enrolmentId.equals(reservation(record))
-            && Integer.valueOf(CrmConstants.ENROLMENT_STATUS_CODE_OPTED_OUT).equals(currentStatus())) {
-          crmDao.updateEnrolmentStatus(enrolmentId, originalStatus);
-          assertEquals(originalStatus, currentStatus());
-        }
         chefsDatabaseDao.deleteSubmissions(conn, guid);
         conn.commit();
         assertNull(chefsDatabaseDao.readSubmissionByGuid(conn, guid));
