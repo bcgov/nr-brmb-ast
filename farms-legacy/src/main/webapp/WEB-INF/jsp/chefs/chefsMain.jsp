@@ -71,7 +71,7 @@
                 "formTypeCode":"<c:out value="${result.formTypeCode}"/>",
                 "participantPin":"<c:out value="${result.participantPin}"/>",
                 "submissionStatusCode":"<fmt:message key="Chefs.${result.submissionStatusCode}"/>",
-                "userFormTypeCode":"<c:out value="${result.userFormTypeCode}"/>",
+                "userFormTypeCode":"<c:out value="${result.userFormTypeCode eq 'Basic BCeID' ? 'Client' : result.userFormTypeCode}"/>",
                 "updated":"<fmt:formatDate value="${result.updatedDate}" pattern="yyyy-MM-dd HH:mm:ss"/>"
               }<c:if test="${loop.index < (form.numSearchResults-1)}">,</c:if>
             </c:forEach> 
