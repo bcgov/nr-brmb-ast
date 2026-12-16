@@ -276,7 +276,7 @@ public final class ImportControllerFactory implements ImportController {
       status(sdao, importVersionId, "Loading 51", pErrors);
       load(pFcm, FileCacheManager.FIPD_51_NAME_PREFIX, sdao, pErrors, userId);
       
-      double minutes = ((int) (((new Date()).getTime() - start.getTime()) / (1000.0 * 60)) * 100) / 100.0;
+      double minutes = Math.round(((new Date()).getTime() - start.getTime()) / (1000.0 * 60) * 100) / 100.0;
       status(sdao, importVersionId, "Staging completed in " + minutes
           + " minutes.", pErrors);
     } finally {

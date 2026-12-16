@@ -4,6 +4,7 @@
             "changeSet": {
                 "author": "hwang",
                 "id": "01_00_00/00/farms_version_pkg/procedures",
+                "validCheckSum": "ANY",
                 "changes": [
                     {
                         "sqlFile": {
