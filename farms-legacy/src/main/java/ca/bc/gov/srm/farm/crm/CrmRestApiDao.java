@@ -18,6 +18,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.net.HttpURLConnection;
 import java.text.ParseException;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -31,6 +32,7 @@ import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ca.bc.gov.srm.farm.crm.resource.CrmAccountAnnotationResource;
+import ca.bc.gov.srm.farm.crm.resource.CrmAccountOptOutUpdateResource;
 import ca.bc.gov.srm.farm.crm.resource.CrmAccountResource;
 import ca.bc.gov.srm.farm.crm.resource.CrmBenefitResource;
 import ca.bc.gov.srm.farm.crm.resource.CrmBenefitUpdateResource;
@@ -216,6 +218,11 @@ public class CrmRestApiDao extends RestApiDao {
   public CrmAccountResource updateAccount(CrmAccountResource account) throws ServiceException {
     
     return super.patch(account, crmConfig.getAccountUpdateUrl(account.getAccountid()), CrmConstants.HEADER_ENTITY_URL);
+  }
+
+  public void updateAccountOptOut(String accountId, LocalDate optOutDate, String programYearId) throws ServiceException {
+    CrmAccountOptOutUpdateResource update = new CrmAccountOptOutUpdateResource(optOutDate, programYearId);
+    super.patch(update, crmConfig.getAccountUpdateUrl(accountId));
   }
 
   public CrmTaskResource createAccountUpdateTask(Client client, CrmAccountResource accountResource, String submissionGuid) throws ServiceException {

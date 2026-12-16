@@ -22,6 +22,59 @@ import ca.bc.gov.srm.farm.exception.DataAccessException;
 /** Uses the existing unique CRM-entity link to reserve one request per CORE enrolment. */
 public class OptOutSubmissionDAO extends ChefsDatabaseDAO {
 
+  public enum AccountHandoff {
+    PENDING, ACKNOWLEDGED
+  }
+
+  public AccountHandoff readAccountHandoff(Connection connection, String enrolmentId) throws DataAccessException {
+    String sql = "SELECT opt_out_account_handoff FROM farm_chef_submssn_crm_entities"
+        + " WHERE crm_entity_guid = ? AND crm_entity_type_code = ?";
+    try (PreparedStatement statement = connection.prepareStatement(sql)) {
+      statement.setString(1, enrolmentId);
+      statement.setString(2, CrmEntityTypeCodes.ENROLMENT);
+      try (ResultSet result = statement.executeQuery()) {
+        if (!result.next()) throw new DataAccessException("Opt Out reservation not found.");
+        String state = result.getString(1);
+        return state == null ? null : AccountHandoff.valueOf(state);
+      }
+    } catch (SQLException e) {
+      throw new DataAccessException(e);
+    }
+  }
+
+  public boolean startAccountHandoff(Connection connection, String enrolmentId) throws DataAccessException {
+    return updateAccountHandoff(connection, enrolmentId, AccountHandoff.PENDING, null);
+  }
+
+  public void acknowledgeAccountHandoff(Connection connection, String enrolmentId) throws DataAccessException {
+    if (!updateAccountHandoff(connection, enrolmentId, AccountHandoff.ACKNOWLEDGED, AccountHandoff.PENDING)) {
+      throw new DataAccessException("Opt Out Account handoff was not pending.");
+    }
+  }
+
+  private boolean updateAccountHandoff(Connection connection, String enrolmentId,
+      AccountHandoff state, AccountHandoff expected) throws DataAccessException {
+    String sql = "UPDATE farm_chef_submssn_crm_entities SET opt_out_account_handoff = ?"
+        + " WHERE crm_entity_guid = ? AND crm_entity_type_code = ?"
+        + (expected == null ? " AND opt_out_account_handoff IS NULL" : " AND opt_out_account_handoff = ?");
+    try (PreparedStatement statement = connection.prepareStatement(sql)) {
+      statement.setString(1, state.name());
+      statement.setString(2, enrolmentId);
+      statement.setString(3, CrmEntityTypeCodes.ENROLMENT);
+      if (expected != null) statement.setString(4, expected.name());
+      boolean updated = statement.executeUpdate() == 1;
+      connection.commit();
+      return updated;
+    } catch (SQLException e) {
+      try {
+        connection.rollback();
+      } catch (SQLException rollbackError) {
+        e.addSuppressed(rollbackError);
+      }
+      throw new DataAccessException(e);
+    }
+  }
+
   public String readEnrolmentForSubmission(Connection connection, Integer submissionId) throws DataAccessException {
     String sql = "SELECT crm_entity_guid FROM farm_chef_submssn_crm_entities"
         + " WHERE chef_submission_id = ? AND crm_entity_type_code = ?";
