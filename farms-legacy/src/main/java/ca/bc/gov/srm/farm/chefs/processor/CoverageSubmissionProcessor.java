@@ -518,10 +518,6 @@ public class CoverageSubmissionProcessor extends ChefsSubmissionProcessor<Covera
     return client;
   }
 
-  private String getApplicationVersion() {
-    return configUtil.getValue(ConfigurationKeys.APPLICATION_VERSION);
-  }
-
   private String getQueueIdForParticipantType(String participantType) throws ServiceException {
     String queueId;
     if (FIELD_VALUE_PARTICIPANT_TYPE_INDIVIDUAL.equals(participantType)) {

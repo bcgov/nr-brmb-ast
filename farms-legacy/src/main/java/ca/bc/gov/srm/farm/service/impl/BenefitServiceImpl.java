@@ -27,8 +27,6 @@ import ca.bc.gov.srm.farm.calculator.BenefitValidator;
 import ca.bc.gov.srm.farm.calculator.CalculatorConfig;
 import ca.bc.gov.srm.farm.calculator.CalculatorFactory;
 import ca.bc.gov.srm.farm.calculator.NegativeMarginCalculator;
-import ca.bc.gov.srm.farm.configuration.ConfigurationKeys;
-import ca.bc.gov.srm.farm.configuration.ConfigurationUtility;
 import ca.bc.gov.srm.farm.dao.CalculatorDAO;
 import ca.bc.gov.srm.farm.dao.WriteDAO;
 import ca.bc.gov.srm.farm.domain.Benefit;
@@ -44,6 +42,7 @@ import ca.bc.gov.srm.farm.service.BaseService;
 import ca.bc.gov.srm.farm.service.BenefitService;
 import ca.bc.gov.srm.farm.transaction.Transaction;
 import ca.bc.gov.srm.farm.ui.struts.message.MessageConstants;
+import ca.bc.gov.srm.farm.util.ApplicationVersionUtils;
 import ca.bc.gov.srm.farm.util.ScenarioUtils;
 import ca.bc.gov.srm.farm.util.StringUtils;
 
@@ -305,8 +304,7 @@ final class BenefitServiceImpl extends BaseService implements BenefitService {
       WriteDAO dao = new WriteDAO();
       CalculatorDAO calculatorDAO = new CalculatorDAO();
 
-      String appVerKey = ConfigurationKeys.APPLICATION_VERSION;
-      String appVersion = ConfigurationUtility.getInstance().getValue(appVerKey);
+      String appVersion = ApplicationVersionUtils.getDisplayVersion();
       
       transaction.begin();
       

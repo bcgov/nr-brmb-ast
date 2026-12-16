@@ -97,6 +97,7 @@ import ca.bc.gov.srm.farm.service.UserService;
 import ca.bc.gov.srm.farm.transaction.Transaction;
 import ca.bc.gov.srm.farm.ui.cache.CurrentUser;
 import ca.bc.gov.srm.farm.ui.domain.CalculatorInboxItem;
+import ca.bc.gov.srm.farm.util.ApplicationVersionUtils;
 import ca.bc.gov.srm.farm.util.CacheUtils;
 import ca.bc.gov.srm.farm.util.DateUtils;
 import ca.bc.gov.srm.farm.util.ScenarioUtils;
@@ -1157,8 +1158,7 @@ public class CalculatorServiceImpl extends BaseService implements CalculatorServ
     CalculatorDAO dao = new CalculatorDAO();
     Integer scenarioNumber = null;
 
-    String appVerKey = ConfigurationKeys.APPLICATION_VERSION;
-    String applicationVersion = ConfigurationUtility.getInstance().getValue(appVerKey);
+    String applicationVersion = ApplicationVersionUtils.getDisplayVersion();
     
     try (Transaction transaction = openTransaction()) {
       transaction.begin();
@@ -1217,8 +1217,7 @@ public class CalculatorServiceImpl extends BaseService implements CalculatorServ
     
     CalculatorDAO dao = new CalculatorDAO();
 
-    String appVerKey = ConfigurationKeys.APPLICATION_VERSION;
-    String applicationVersion = ConfigurationUtility.getInstance().getValue(appVerKey);
+    String applicationVersion = ApplicationVersionUtils.getDisplayVersion();
     
     try (Transaction transaction = openTransaction()) {
       transaction.begin();

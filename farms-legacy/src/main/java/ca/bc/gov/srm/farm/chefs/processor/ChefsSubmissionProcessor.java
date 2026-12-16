@@ -56,6 +56,7 @@ import ca.bc.gov.srm.farm.domain.chefs.ChefsSubmission;
 import ca.bc.gov.srm.farm.exception.DataAccessException;
 import ca.bc.gov.srm.farm.exception.ServiceException;
 import ca.bc.gov.srm.farm.exception.TooManyRequestsException;
+import ca.bc.gov.srm.farm.util.ApplicationVersionUtils;
 import ca.bc.gov.srm.farm.util.StringUtils;
 
 /**
@@ -592,6 +593,14 @@ public abstract class ChefsSubmissionProcessor<T extends ChefsResource> {
       logger.debug("getWebADEEnvironment: " + environment);
     }
     return environment;
+  }
+
+  /**
+   * The application version to show and to save with scenarios created from a submission:
+   * the build TAG, without its release candidate suffix in production.
+   */
+  protected String getApplicationVersion() {
+    return ApplicationVersionUtils.getDisplayVersion();
   }
 
 

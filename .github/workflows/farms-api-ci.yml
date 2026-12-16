@@ -16,6 +16,8 @@ jobs:
       packages: write
     with:
       TAG: 1.0.0
+      # Every pull request build reuses this tag.
+      ALLOW_TAG_OVERWRITE: true
       ENVIRONMENT: DEV
       MICROSERVICE_NAME: farms-api
       JAVA_VERSION: 21
