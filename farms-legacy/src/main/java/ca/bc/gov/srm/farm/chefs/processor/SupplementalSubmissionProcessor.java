@@ -399,10 +399,6 @@ public class SupplementalSubmissionProcessor extends ChefsSubmissionProcessor<Su
     return client;
   }
 
-  private String getApplicationVersion() {
-    return configUtil.getValue(ConfigurationKeys.APPLICATION_VERSION);
-  }
-
   private String getMunicipalityCodeFromScenarioMetaData(List<ScenarioMetaData> updatedProgramYearMetadata) {
 
     String municipalityCode = null;

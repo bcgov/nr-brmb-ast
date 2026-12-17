@@ -155,7 +155,7 @@
   <!-- START FOOTER -->
   <table id="bcgov-footer">
     <tr>
-      <td id="bcgov-footer-info"><w:applicationCode/><c:out value="${screenNumber}"/> v<fmt:message key="application.version"/></td>
+      <td id="bcgov-footer-info"><w:applicationCode/><c:out value="${screenNumber}"/> v<w:applicationVersion/></td>
       <td><a target="_blank" href="http://www.gov.bc.ca/com/copy/" id="bcgov-footer-copyright">COPYRIGHT</a></td>
       <td><a target="_blank" href="http://www.gov.bc.ca/com/disc/" id="bcgov-footer-disclaimer">DISCLAIMER</a></td>
       <td><a target="_blank" href="http://www.gov.bc.ca/com/priv/" id="bcgov-footer-privacy">PRIVACY</a></td>

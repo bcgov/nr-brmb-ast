@@ -438,8 +438,4 @@ public class AdjustmentSubmissionProcessor extends ChefsSubmissionProcessor<Adju
     return client;
   }
 
-  private String getApplicationVersion() {
-    return configUtil.getValue(ConfigurationKeys.APPLICATION_VERSION);
-  }
-
 }

@@ -63,6 +63,20 @@ jobs:
           done
           exit $FAILED
 
+      # PROD runs only promoted release tags (e.g. 3.2.0, added by "Promote image"), for every
+      # app. Release candidates are for dev and test. farms-legacy also drops the -rc.N suffix
+      # from the version it shows in prod, so a release candidate deployed there would pass for
+      # the release.
+      - name: Reject release candidate tags for prod
+        env:
+          ENVIRONMENT_NAME: ${{ inputs.ENVIRONMENT_NAME }}
+          TAG: ${{ inputs.TAG }}
+        run: |
+          if [ "$ENVIRONMENT_NAME" == "prod" ] && [[ "$TAG" =~ -rc\.[0-9]+$ ]]; then
+            echo "::error::Release candidate tag '$TAG' cannot be deployed to prod. Run Promote image to tag the tested image as the release, then deploy that tag."
+            exit 1
+          fi
+
       - name: Derive namespace from environment
         id: namespace
         env:
