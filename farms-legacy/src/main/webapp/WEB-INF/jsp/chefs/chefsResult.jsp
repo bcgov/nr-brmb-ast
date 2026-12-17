@@ -40,7 +40,7 @@
         </c:choose>
       </td>
     </tr>
-		<tr><td>User Form Type:</td><td><c:out value="${form.userFormType}"/></td></tr>
+		<tr><td>User Form Type:</td><td><c:out value="${form.userFormType eq 'Basic BCeID' ? 'Client' : form.userFormType}"/></td></tr>
 		<tr><td>Form Type Description:</td><td><c:out value="${form.submission.formTypeDescription}"/></td></tr>
 		<tr><td>Submission Id:</td><td><c:out value="${form.submission.submissionId}"/></td></tr>
 		<tr><td>Validation Task Guid:</td>
@@ -83,7 +83,7 @@
 <div>Form submission not found.</div>
 </c:if>
 <c:if test="${form.submission.bceidFormInd == null}">
-<div>BCeID Form Type is not set.</div>
+<div>User Form Type is not set.</div>
 </c:if>
 </div>
     

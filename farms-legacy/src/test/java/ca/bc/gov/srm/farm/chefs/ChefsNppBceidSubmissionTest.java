@@ -222,7 +222,7 @@ public class ChefsNppBceidSubmissionTest extends AbstractChefsNppSubmissionTest 
       assertEquals("BCeID NPP submission", task.getSubject());
       assertEquals(Integer.valueOf(CrmConstants.TASK_STATE_CODE_OPEN), task.getStateCode());
       assertEquals(Integer.valueOf(CrmConstants.STATUS_CODE_OPEN), task.getStatusCode());
-      assertEquals("This form was submitted through BCeID. Please review and verify the information.", task.getDescription());
+      assertEquals("This form was submitted by a participant. Please review and verify the information.", task.getDescription());
   
       try {
         task = completeAndGetTask(crmConfig.getValidationErrorUrl(), task.getActivityId());
@@ -236,7 +236,7 @@ public class ChefsNppBceidSubmissionTest extends AbstractChefsNppSubmissionTest 
       assertEquals("BCeID NPP submission", task.getSubject());
       assertEquals(Integer.valueOf(CrmConstants.TASK_STATE_CODE_COMPLETED), task.getStateCode());
       assertEquals(Integer.valueOf(CrmConstants.STATUS_CODE_COMPLETED), task.getStatusCode());
-      assertEquals("This form was submitted through BCeID. Please review and verify the information.", task.getDescription());
+      assertEquals("This form was submitted by a participant. Please review and verify the information.", task.getDescription());
   
       try {
         processor.loadSubmissionsFromDatabase();
@@ -541,7 +541,7 @@ public class ChefsNppBceidSubmissionTest extends AbstractChefsNppSubmissionTest 
       assertEquals("BCeID NPP submission", task.getSubject());
       assertEquals(Integer.valueOf(CrmConstants.TASK_STATE_CODE_OPEN), task.getStateCode());
       assertEquals(Integer.valueOf(CrmConstants.STATUS_CODE_OPEN), task.getStatusCode());
-      assertEquals("This form was submitted through BCeID. Please review and verify the information.", task.getDescription());
+      assertEquals("This form was submitted by a participant. Please review and verify the information.", task.getDescription());
   
       try {
         task = completeAndGetTask(crmConfig.getValidationErrorUrl(), task.getActivityId());
@@ -555,7 +555,7 @@ public class ChefsNppBceidSubmissionTest extends AbstractChefsNppSubmissionTest 
       assertEquals("BCeID NPP submission", task.getSubject());
       assertEquals(Integer.valueOf(CrmConstants.TASK_STATE_CODE_COMPLETED), task.getStateCode());
       assertEquals(Integer.valueOf(CrmConstants.STATUS_CODE_COMPLETED), task.getStatusCode());
-      assertEquals("This form was submitted through BCeID. Please review and verify the information.", task.getDescription());
+      assertEquals("This form was submitted by a participant. Please review and verify the information.", task.getDescription());
   
       try {
         processor.loadSubmissionsFromDatabase();
@@ -1519,7 +1519,7 @@ public class ChefsNppBceidSubmissionTest extends AbstractChefsNppSubmissionTest 
       assertEquals("BCeID NPP submission", task.getSubject());
       assertEquals(Integer.valueOf(CrmConstants.TASK_STATE_CODE_OPEN), task.getStateCode());
       assertEquals(Integer.valueOf(CrmConstants.STATUS_CODE_OPEN), task.getStatusCode());
-      assertEquals("This form was submitted through BCeID. Please review and verify the information.", task.getDescription());
+      assertEquals("This form was submitted by a participant. Please review and verify the information.", task.getDescription());
   
       try {
         task = completeAndGetTask(crmConfig.getValidationErrorUrl(), task.getActivityId());
@@ -1533,7 +1533,7 @@ public class ChefsNppBceidSubmissionTest extends AbstractChefsNppSubmissionTest 
       assertEquals("BCeID NPP submission", task.getSubject());
       assertEquals(Integer.valueOf(CrmConstants.TASK_STATE_CODE_COMPLETED), task.getStateCode());
       assertEquals(Integer.valueOf(CrmConstants.STATUS_CODE_COMPLETED), task.getStatusCode());
-      assertEquals("This form was submitted through BCeID. Please review and verify the information.", task.getDescription());
+      assertEquals("This form was submitted by a participant. Please review and verify the information.", task.getDescription());
   
       try {
         processor.loadSubmissionsFromDatabase();

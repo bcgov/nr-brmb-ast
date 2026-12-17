@@ -505,7 +505,7 @@ public class NppSubmissionProcessor extends ChefsSubmissionProcessor<NppSubmissi
 
     String subject = "BCeID NPP submission";
 
-    String description = "This form was submitted through BCeID. Please review and verify the information.";
+    String description = "This form was submitted by a participant. Please review and verify the information.";
 
     String accountId = null;
     if (participantPin != null) {
