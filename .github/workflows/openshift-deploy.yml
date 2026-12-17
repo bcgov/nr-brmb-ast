@@ -72,7 +72,7 @@ jobs:
           ENVIRONMENT_NAME: ${{ inputs.ENVIRONMENT_NAME }}
           TAG: ${{ inputs.TAG }}
         run: |
-          if [ "$ENVIRONMENT_NAME" == "prod" ] && [[ "$TAG" == *-rc* ]]; then
+          if [ "$ENVIRONMENT_NAME" == "prod" ] && [[ "$TAG" =~ -rc\.[0-9]+$ ]]; then
             echo "::error::Release candidate tag '$TAG' cannot be deployed to prod. Run Promote image to tag the tested image as the release, then deploy that tag."
             exit 1
           fi
