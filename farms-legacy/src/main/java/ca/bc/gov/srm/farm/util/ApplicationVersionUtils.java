@@ -54,6 +54,38 @@ public final class ApplicationVersionUtils {
 
 
   /**
+   * The full stamped version, e.g. 3.2.0-rc.2, when the current environment shows a shorter one
+   * (production), so the screen can offer it as a hover hint.
+   *
+   * @return  The full stamped version, or null when the displayed version is already the full one.
+   */
+  public static String getFullVersionHint() {
+    ConfigurationUtility config = ConfigurationUtility.getInstance();
+    String version = config.getValue(ConfigurationKeys.APPLICATION_VERSION);
+    String environment = config.getValue(ConfigurationKeys.ENVIRONMENT_NAME);
+
+    return toFullVersionHint(version, environment);
+  }
+
+
+  /**
+   * The full stamped version when the environment shows a shorter one, otherwise null.
+   *
+   * @param   version      The stamped application version, e.g. 3.2.0-rc.2.
+   * @param   environment  The environment name, e.g. prod.
+   *
+   * @return  The full stamped version when it differs from the displayed version, otherwise null.
+   */
+  public static String toFullVersionHint(final String version, final String environment) {
+    if (version == null || version.equals(toDisplayVersion(version, environment))) {
+      return null;
+    }
+
+    return version;
+  }
+
+
+  /**
    * Removes the release candidate suffix when the environment is production.
    *
    * @param   version      The stamped application version, e.g. 3.2.0-rc.2.

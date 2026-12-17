@@ -35,4 +35,19 @@ public class TestApplicationVersionUtils {
     assertNull(ApplicationVersionUtils.toDisplayVersion(null, "prod"));
   }
 
+  @Test
+  public void productionOffersTheFullVersionAsAHint() {
+    assertEquals("3.2.0-rc.2", ApplicationVersionUtils.toFullVersionHint("3.2.0-rc.2", "prod"));
+    assertEquals("3.2.0-rc.2", ApplicationVersionUtils.toFullVersionHint("3.2.0-rc.2", "PROD"));
+  }
+
+  @Test
+  public void noHintWhenTheFullVersionIsAlreadyShown() {
+    assertNull(ApplicationVersionUtils.toFullVersionHint("3.2.0-rc.2", "dev"));
+    assertNull(ApplicationVersionUtils.toFullVersionHint("3.2.0-rc.2", "test"));
+    assertNull(ApplicationVersionUtils.toFullVersionHint("3.2.0-rc.2", null));
+    assertNull(ApplicationVersionUtils.toFullVersionHint("3.2.0", "prod"));
+    assertNull(ApplicationVersionUtils.toFullVersionHint(null, "prod"));
+  }
+
 }

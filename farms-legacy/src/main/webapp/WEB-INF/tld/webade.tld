@@ -48,7 +48,7 @@
     <name>applicationVersion</name>
     <tag-class>ca.bc.gov.srm.farm.ui.tag.ApplicationVersionTag</tag-class>
     <display-name>Display Current Application Version Tag</display-name>
-    <description>Writes the application version, without the release candidate suffix in production.</description>
+    <description>Writes the application version, without the release candidate suffix in production, where the full version is the hover text.</description>
     <attribute>
       <name>var</name>
       <required>false</required>
