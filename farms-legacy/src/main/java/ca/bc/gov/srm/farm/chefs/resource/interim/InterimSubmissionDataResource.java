@@ -27,6 +27,9 @@ import ca.bc.gov.srm.farm.chefs.resource.common.IncomeExpenseGrid;
 import ca.bc.gov.srm.farm.chefs.resource.common.LivestockGrid;
 import ca.bc.gov.srm.farm.chefs.resource.common.NurseryGrid;
 import ca.bc.gov.srm.farm.chefs.resource.common.OtherPucGrid;
+import ca.bc.gov.srm.farm.chefs.resource.statementA.StatementACombined;
+import ca.bc.gov.srm.farm.chefs.resource.statementA.StatementANonParticipantPartner;
+import ca.bc.gov.srm.farm.chefs.resource.statementA.StatementAPartner;
 import ca.bc.gov.srm.farm.chefs.resource.submission.ChefsSubmissionDataResource;
 import ca.bc.gov.srm.farm.chefs.resource.submission.LabelValue;
 import ca.bc.gov.srm.farm.util.DateUtils;
@@ -52,6 +55,14 @@ public class InterimSubmissionDataResource extends ChefsSubmissionDataResource {
   private String bandNumber;
 
   private String provinceTerritoryOfMainFarmstead;
+
+  private Double farmingOperationPercentage;
+  private List<StatementAPartner> partnershipGrid;
+  private List<StatementANonParticipantPartner> nonParticipantPartnershipGrid;
+  private Double total;
+  private String shouldBeCombinedCurrentYear;
+  private String wasCombinedLast3Years;
+  private List<StatementACombined> combinedGrid;
 
   private List<String> cropsFarmed;
   private List<String> livestockFarmed;
@@ -147,6 +158,78 @@ public class InterimSubmissionDataResource extends ChefsSubmissionDataResource {
 
   public void setBusinessStructure(String businessStructure) {
     this.businessStructure = businessStructure;
+  }
+
+  // CHEFS reused the legacy CRM participant type field for the enrolment question.
+  public String getEnrolmentType() {
+    if ("soleProprietorship".equals(businessStructure)) {
+      return "Sole proprietorship";
+    }
+    if ("partnership".equals(businessStructure)) {
+      return "Partnership";
+    }
+    return null;
+  }
+
+  @JsonIgnore
+  public String getLegacyParticipantType() {
+    return getEnrolmentType() == null ? businessStructure : null;
+  }
+
+  public Double getFarmingOperationPercentage() {
+    return farmingOperationPercentage;
+  }
+
+  public void setFarmingOperationPercentage(Double farmingOperationPercentage) {
+    this.farmingOperationPercentage = farmingOperationPercentage;
+  }
+
+  public List<StatementAPartner> getPartnershipGrid() {
+    return partnershipGrid;
+  }
+
+  public void setPartnershipGrid(List<StatementAPartner> partnershipGrid) {
+    this.partnershipGrid = partnershipGrid;
+  }
+
+  public List<StatementANonParticipantPartner> getNonParticipantPartnershipGrid() {
+    return nonParticipantPartnershipGrid;
+  }
+
+  public void setNonParticipantPartnershipGrid(List<StatementANonParticipantPartner> nonParticipantPartnershipGrid) {
+    this.nonParticipantPartnershipGrid = nonParticipantPartnershipGrid;
+  }
+
+  public Double getTotal() {
+    return total;
+  }
+
+  public void setTotal(Double total) {
+    this.total = total;
+  }
+
+  public String getShouldBeCombinedCurrentYear() {
+    return shouldBeCombinedCurrentYear;
+  }
+
+  public void setShouldBeCombinedCurrentYear(String shouldBeCombinedCurrentYear) {
+    this.shouldBeCombinedCurrentYear = shouldBeCombinedCurrentYear;
+  }
+
+  public String getWasCombinedLast3Years() {
+    return wasCombinedLast3Years;
+  }
+
+  public void setWasCombinedLast3Years(String wasCombinedLast3Years) {
+    this.wasCombinedLast3Years = wasCombinedLast3Years;
+  }
+
+  public List<StatementACombined> getCombinedGrid() {
+    return combinedGrid;
+  }
+
+  public void setCombinedGrid(List<StatementACombined> combinedGrid) {
+    this.combinedGrid = combinedGrid;
   }
 
   public String getEmail() {
