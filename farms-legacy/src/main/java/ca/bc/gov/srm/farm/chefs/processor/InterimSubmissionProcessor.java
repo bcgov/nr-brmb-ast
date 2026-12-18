@@ -282,23 +282,27 @@ public class InterimSubmissionProcessor extends ChefsSubmissionProcessor<Interim
     return validationErrors;
   }
 
-  private boolean isIndividual(InterimSubmissionDataResource data) {
-    if (data.getBusinessStructure() != null) {
-      return FIELD_VALUE_PARTICIPANT_TYPE_INDIVIDUAL.equals(data.getBusinessStructure());
-    } else {
-      return ChefsFarmTypeCodes.STATUS_INDIAN_FARMING_ON_A_RESERVE.equals(data.getFarmType().getValue()) || 
-          ChefsFarmTypeCodes.INDIVIDUAL.equals(data.getFarmType().getValue());
+  private String getParticipantType(InterimSubmissionDataResource data) {
+    // Older forms stored participant type in the field now used for partnership enrolment.
+    String structure = data.getBusinessStructure();
+    if (FIELD_VALUE_PARTICIPANT_TYPE_INDIVIDUAL.equals(structure)
+        || FIELD_VALUE_PARTICIPANT_TYPE_CORPORATION.equals(structure)) {
+      return structure;
     }
+    return data.getFarmType() == null ? null : data.getFarmType().getValue();
+  }
+
+  private boolean isIndividual(InterimSubmissionDataResource data) {
+    String type = getParticipantType(data);
+    return ChefsFarmTypeCodes.STATUS_INDIAN_FARMING_ON_A_RESERVE.equals(type)
+        || ChefsFarmTypeCodes.INDIVIDUAL.equals(type);
   }
 
   private boolean isCorporation(InterimSubmissionDataResource data) {
-    if (data.getBusinessStructure() != null) {
-      return FIELD_VALUE_PARTICIPANT_TYPE_CORPORATION.equals(data.getBusinessStructure());
-    } else {
-      return !ChefsFarmTypeCodes.STATUS_INDIAN_FARMING_ON_A_RESERVE.equals(data.getFarmType().getValue())
-          && !ChefsFarmTypeCodes.COMMUNAL_ORGANIZATION.equals(data.getFarmType().getValue())
-          && !ChefsFarmTypeCodes.TRUST.equals(data.getFarmType().getValue());
-    }
+    String type = getParticipantType(data);
+    return type != null && !isIndividual(data)
+        && !ChefsFarmTypeCodes.COMMUNAL_ORGANIZATION.equals(type)
+        && !ChefsFarmTypeCodes.TRUST.equals(type);
   }
 
   private CrmTaskResource createValidationErrorTask(CrmAccountResource crmAccount, InterimSubmissionDataResource data,
@@ -341,7 +345,7 @@ public class InterimSubmissionProcessor extends ChefsSubmissionProcessor<Interim
     task.setDescription(description);
     task.setCr4dd_method(method);
     task.setCr4dd_origin(data.getOrigin());
-    task.setCr4dd_participanttype(data.getBusinessStructure());
+    task.setCr4dd_participanttype(data.getLegacyParticipantType());
     task.setCr4dd_businessnumber(businessNumber);
     task.setCr4dd_sinbn(data.getSinNumber());
     
