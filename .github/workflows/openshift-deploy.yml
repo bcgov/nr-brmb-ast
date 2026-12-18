@@ -139,7 +139,10 @@ jobs:
           esac
           echo "NAMESPACE=$NAMESPACE" >> "$GITHUB_OUTPUT"
 
+  # Named after the resolved tag, because run-name above can only show the TAG as typed
+  # (latest-rc), not what it resolved to.
   build:
+    name: Deploy ${{ inputs.MICROSERVICE_NAME }} ${{ needs.validate-inputs.outputs.TAG }} to ${{ inputs.ENVIRONMENT_NAME }}
     needs: validate-inputs
     runs-on: ubuntu-latest
     environment:
