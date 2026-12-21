@@ -25,6 +25,8 @@ on:
       TAG:
         required: true
         type: string
+        default: latest-
+        description: "Image tag to deploy: latest-rc or latest-release for the newest one of that kind, or type a tag such as 3.2.0-rc.1"
   workflow_call:
     inputs:
       MICROSERVICE_NAME:
@@ -46,6 +48,10 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       NAMESPACE: ${{ steps.namespace.outputs.NAMESPACE }}
+      TAG: ${{ steps.tag.outputs.TAG }}
+    permissions:
+      contents: read
+      packages: read
     steps:
       - name: Reject unselected or empty inputs
         env:
@@ -63,6 +69,46 @@ jobs:
           done
           exit $FAILED
 
+      # latest-rc and latest-release stand for the newest release candidate or release tag of the
+      # app, so the version doesn't have to be typed in. Any other TAG (3.2.0-rc.1, main) is used as
+      # typed. The result is the TAG the rest of the workflow uses, and the PROD check below runs on
+      # it, so a keyword can't slip a release candidate into prod.
+      - name: Resolve TAG
+        id: tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MICROSERVICE_NAME: ${{ inputs.MICROSERVICE_NAME }}
+          TAG: ${{ inputs.TAG }}
+        run: |
+          case "$TAG" in
+            latest-rc)      PATTERN='^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$' ;;
+            latest-release) PATTERN='^[0-9]+\.[0-9]+\.[0-9]+$' ;;
+            latest-*)
+              echo "::error::TAG '$TAG' is not valid. Enter latest-rc or latest-release, or type a tag such as 3.2.0-rc.1."
+              exit 1
+              ;;
+            *)
+              echo "TAG=$TAG" >> "$GITHUB_OUTPUT"
+              exit 0
+              ;;
+          esac
+
+          IMAGE_NAME="$(case "$MICROSERVICE_NAME" in farms-api|farms-liquibase) echo "$MICROSERVICE_NAME";; *) echo 'farms-legacy';; esac)"
+          if ! TAGS=$(gh api --paginate "orgs/${{ github.repository_owner }}/packages/container/$IMAGE_NAME/versions" --jq '.[].metadata.container.tags[]' 2>&1); then
+            echo "::error::Could not list the tags of $IMAGE_NAME to resolve $TAG: $TAGS"
+            exit 1
+          fi
+
+          RESOLVED=$(grep -E "$PATTERN" <<< "$TAGS" | sort -V | tail -n 1)
+          if [ -z "$RESOLVED" ]; then
+            echo "::error::No tag matching $TAG was found for $IMAGE_NAME."
+            exit 1
+          fi
+
+          echo "TAG=$RESOLVED" >> "$GITHUB_OUTPUT"
+          echo "Resolved $TAG to $RESOLVED"
+          echo "### Resolved $TAG to \`$RESOLVED\` for $IMAGE_NAME" >> "$GITHUB_STEP_SUMMARY"
+
       # PROD runs only promoted release tags (e.g. 3.2.0, added by "Promote image"), for every
       # app. Release candidates are for dev and test. farms-legacy also drops the -rc.N suffix
       # from the version it shows in prod, so a release candidate deployed there would pass for
@@ -70,7 +116,7 @@ jobs:
       - name: Reject release candidate tags for prod
         env:
           ENVIRONMENT_NAME: ${{ inputs.ENVIRONMENT_NAME }}
-          TAG: ${{ inputs.TAG }}
+          TAG: ${{ steps.tag.outputs.TAG }}
         run: |
           if [ "$ENVIRONMENT_NAME" == "prod" ] && [[ "$TAG" =~ -rc\.[0-9]+$ ]]; then
             echo "::error::Release candidate tag '$TAG' cannot be deployed to prod. Run Promote image to tag the tested image as the release, then deploy that tag."
@@ -93,7 +139,10 @@ jobs:
           esac
           echo "NAMESPACE=$NAMESPACE" >> "$GITHUB_OUTPUT"
 
+  # Named after the resolved tag, because run-name above can only show the TAG as typed
+  # (latest-rc), not what it resolved to.
   build:
+    name: Deploy ${{ inputs.MICROSERVICE_NAME }} ${{ needs.validate-inputs.outputs.TAG }} to ${{ inputs.ENVIRONMENT_NAME }}
     needs: validate-inputs
     runs-on: ubuntu-latest
     environment:
@@ -125,9 +174,31 @@ jobs:
       - name: Get digest of docker image
         id: getDigest
         run: |
-          export IMAGE='ghcr.io/${{github.repository_owner}}/${{ steps.updateImageName.outputs.IMAGE_NAME}}:${{ inputs.TAG }}'
+          export IMAGE='ghcr.io/${{github.repository_owner}}/${{ steps.updateImageName.outputs.IMAGE_NAME}}:${{ needs.validate-inputs.outputs.TAG }}'
           docker pull $IMAGE
           echo "IMAGE_BY_DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' $IMAGE)" >> $GITHUB_OUTPUT
+
+      # A failed pull is usually a mistyped TAG, so show the newest tags to pick from.
+      - name: List the newest tags if the image was not found
+        if: ${{ failure() && steps.getDigest.outcome == 'failure' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_NAME: ${{ steps.updateImageName.outputs.IMAGE_NAME }}
+          TAG: ${{ needs.validate-inputs.outputs.TAG }}
+        run: |
+          if ! TAGS=$(gh api --paginate "orgs/${{ github.repository_owner }}/packages/container/$IMAGE_NAME/versions" --jq '.[].metadata.container.tags[]' 2>&1); then
+            echo "::warning::Could not list the tags of $IMAGE_NAME: $TAGS"
+            exit 0
+          fi
+          {
+            echo "### Could not pull $IMAGE_NAME:$TAG"
+            echo ""
+            echo "Newest release candidates:"
+            grep -E '^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$' <<< "$TAGS" | sort -Vr | head -n 10 | sed 's/^/- /'
+            echo ""
+            echo "Newest releases:"
+            grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' <<< "$TAGS" | sort -Vr | head -n 10 | sed 's/^/- /'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Fill yaml files
         uses: cschleiden/replace-tokens@v1.3
@@ -140,7 +211,7 @@ jobs:
           VAULT_RESOURCE: ${{ needs.validate-inputs.outputs.NAMESPACE == 'e980f4-prod' && 'prod' || 'nonprod'  }}
           ENV: ${{ inputs.ENVIRONMENT_NAME }}
           NAMESPACE: ${{ needs.validate-inputs.outputs.NAMESPACE }}
-          TAG: ${{ inputs.TAG }}
+          TAG: ${{ needs.validate-inputs.outputs.TAG }}
           IMAGE_BY_DIGEST: ${{ steps.getDigest.outputs.IMAGE_BY_DIGEST }}
           SID: ${{ github.run_id }}
           ENVIRONMENT_NAME: ${{ vars.ENVIRONMENT_NAME }}
