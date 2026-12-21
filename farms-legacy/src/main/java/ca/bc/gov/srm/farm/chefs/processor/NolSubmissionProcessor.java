@@ -200,7 +200,7 @@ public class NolSubmissionProcessor extends ChefsSubmissionProcessor<NolSubmissi
     
     Integer participantPin = client.getParticipantPin();
     Integer submissionId = submissionRec.getSubmissionId();
-    String applicationVersion = configUtil.getValue(ConfigurationKeys.APPLICATION_VERSION);
+    String applicationVersion = getApplicationVersion();
     
     createProgramYearIfNeeded(programYear, participantPin);
     

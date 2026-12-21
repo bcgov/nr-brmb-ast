@@ -1130,10 +1130,6 @@ public class NppSubmissionProcessor extends ChefsSubmissionProcessor<NppSubmissi
     return client;
   }
 
-  private String getApplicationVersion() {
-    return configUtil.getValue(ConfigurationKeys.APPLICATION_VERSION);
-  }
-
   private String getQueueIdForParticipantType(NppSubmissionDataResource data) throws ServiceException {
     String queueId;
     if (isIndividual(data)) {
