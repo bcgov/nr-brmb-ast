@@ -11,7 +11,7 @@ begin
         import_audit_info = null,
         revision_count = revision_count + 1,
         who_updated = in_user,
-        when_updated = current_timestamp
+        when_updated = clock_timestamp()
     where import_version_id = in_version_id;
 end;
 $$;

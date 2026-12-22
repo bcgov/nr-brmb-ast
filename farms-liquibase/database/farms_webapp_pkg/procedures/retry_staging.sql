@@ -10,7 +10,8 @@ begin
         last_status_message  = null,
         last_status_date  = null,
         staging_audit_info = '',
-        import_audit_info = ''
+        import_audit_info = '',
+        when_updated = clock_timestamp()
     where import_version_id = in_id;
 end;
 $$;

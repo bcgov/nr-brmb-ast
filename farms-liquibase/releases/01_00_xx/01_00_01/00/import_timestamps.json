@@ -1,0 +1,62 @@
+{
+    "databaseChangeLog": [
+        {
+            "changeSet": {
+                "author": "awilkinson",
+                "id": "01_00_01/00/import-timestamps",
+                "comment": "Use clock_timestamp() so import elapsed times and status/update times reflect real time, not the transaction start. Re-applies routines already created by 01_00_00/00.",
+                "changes": [
+                    {
+                        "sqlFile": {
+                            "relativeToChangeLogFile": "true",
+                            "splitStatements": "false",
+                            "path": "../../../../database/farms_import_pkg/procedures/update_status_non_autonomous.sql"
+                        }
+                    },
+                    {
+                        "sqlFile": {
+                            "relativeToChangeLogFile": "true",
+                            "splitStatements": "false",
+                            "path": "../../../../database/farms_import_pkg/functions/run.sql"
+                        }
+                    },
+                    {
+                        "sqlFile": {
+                            "relativeToChangeLogFile": "true",
+                            "splitStatements": "false",
+                            "path": "../../../../database/farms_version_pkg/procedures/start_import.sql"
+                        }
+                    },
+                    {
+                        "sqlFile": {
+                            "relativeToChangeLogFile": "true",
+                            "splitStatements": "false",
+                            "path": "../../../../database/farms_version_pkg/procedures/perform_import.sql"
+                        }
+                    },
+                    {
+                        "sqlFile": {
+                            "relativeToChangeLogFile": "true",
+                            "splitStatements": "false",
+                            "path": "../../../../database/farms_webapp_pkg/procedures/confirm_import.sql"
+                        }
+                    },
+                    {
+                        "sqlFile": {
+                            "relativeToChangeLogFile": "true",
+                            "splitStatements": "false",
+                            "path": "../../../../database/farms_webapp_pkg/procedures/cancel_import.sql"
+                        }
+                    },
+                    {
+                        "sqlFile": {
+                            "relativeToChangeLogFile": "true",
+                            "splitStatements": "false",
+                            "path": "../../../../database/farms_webapp_pkg/procedures/retry_staging.sql"
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}

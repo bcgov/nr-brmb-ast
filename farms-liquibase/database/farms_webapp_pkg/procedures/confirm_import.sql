@@ -6,7 +6,8 @@ as
 $$
 begin
     update farms.farm_import_versions
-    set import_state_code = 'SI'
+    set import_state_code = 'SI',
+        when_updated = clock_timestamp()
     where import_version_id = in_id;
 end;
 $$;
