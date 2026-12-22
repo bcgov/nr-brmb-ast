@@ -83,7 +83,14 @@ pgBackRest:
       cpu: 1m
       memory: 64Mi
     limits:
-      cpu: 250m # backups read and compress here; throttled at 50m, a full of the 21GB database took about 4 hours
+      cpu: 1000m # backups read and compress here; throttled at 50m, a full of the 21GB database took about 4 hours; pinned at the 250m limit during a 26GB incremental on 2026-12-21; one backup:local process is single-threaded, so about 1 core is its ceiling
+      memory: 128Mi
+  jobs:
+    requests:
+      cpu: 1m
+      memory: 64Mi # the operator default is 256Mi; the job pod only starts pgbackrest on the repo host and waits (11-41Mi in use), and the namespace memory quota is tight
+    limits:
+      cpu: 100m
       memory: 128Mi
 
 patroni:
