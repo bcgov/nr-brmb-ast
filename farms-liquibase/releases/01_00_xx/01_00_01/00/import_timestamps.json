@@ -33,6 +33,27 @@
                             "splitStatements": "false",
                             "path": "../../../../database/farms_version_pkg/procedures/perform_import.sql"
                         }
+                    },
+                    {
+                        "sqlFile": {
+                            "relativeToChangeLogFile": "true",
+                            "splitStatements": "false",
+                            "path": "../../../../database/farms_webapp_pkg/procedures/confirm_import.sql"
+                        }
+                    },
+                    {
+                        "sqlFile": {
+                            "relativeToChangeLogFile": "true",
+                            "splitStatements": "false",
+                            "path": "../../../../database/farms_webapp_pkg/procedures/cancel_import.sql"
+                        }
+                    },
+                    {
+                        "sqlFile": {
+                            "relativeToChangeLogFile": "true",
+                            "splitStatements": "false",
+                            "path": "../../../../database/farms_webapp_pkg/procedures/retry_staging.sql"
+                        }
                     }
                 ]
             }
