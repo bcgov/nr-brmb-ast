@@ -1,8 +1,9 @@
 name: Promote image
-run-name: Promote ${{ inputs.MICROSERVICE_NAME }} ${{ inputs.RC_TAG }} to ${{ inputs.RELEASE_TAG }}
+run-name: Promote ${{ inputs.MICROSERVICE_NAME }} ${{ inputs.RC_TAG }}
 
 # Adds the PROD release tag (e.g. 3.2.0) to the image that was built and tested as a release
 # candidate (e.g. 3.2.0-rc.2), without rebuilding it. Both tags then point to the same digest.
+# The release tag is the RC_TAG without its -rc.N suffix.
 # For farms-legacy, the image keeps its 3.2.0-rc.2 version stamp and PROD drops the -rc.N suffix
 # from the version it shows and saves (ApplicationVersionUtils), so PROD displays 3.2.0.
 #
@@ -23,11 +24,7 @@ on:
       RC_TAG:
         required: true
         type: string
-        description: The tested release candidate tag, e.g. 3.2.0-rc.2
-      RELEASE_TAG:
-        required: true
-        type: string
-        description: The PROD release tag to add, e.g. 3.2.0
+        description: The tested release candidate tag, e.g. 3.2.0-rc.2. It is promoted to the release tag without its -rc.N suffix, e.g. 3.2.0
 
 jobs:
   promote:
@@ -38,7 +35,6 @@ jobs:
     env:
       MICROSERVICE_NAME: ${{ inputs.MICROSERVICE_NAME }}
       RC_TAG: ${{ inputs.RC_TAG }}
-      RELEASE_TAG: ${{ inputs.RELEASE_TAG }}
       IMAGE: ${{ vars.REGISTRY }}/${{ github.repository_owner }}/${{ inputs.MICROSERVICE_NAME }}
     steps:
       - name: Validate inputs
@@ -51,10 +47,8 @@ jobs:
             echo "::error::RC_TAG '$RC_TAG' must look like 3.2.0-rc.2."
             exit 1
           fi
-          if [ "$RELEASE_TAG" != "${BASH_REMATCH[1]}" ]; then
-            echo "::error::RELEASE_TAG '$RELEASE_TAG' must be ${BASH_REMATCH[1]}, the RC_TAG without its -rc.N suffix."
-            exit 1
-          fi
+          # The release tag is the RC_TAG without its -rc.N suffix, for the steps that follow.
+          echo "RELEASE_TAG=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v4
