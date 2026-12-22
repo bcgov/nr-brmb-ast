@@ -83,7 +83,7 @@ pgBackRest:
       cpu: 1m
       memory: 64Mi
     limits:
-      cpu: 250m # backups read and compress here; throttled at 50m, a full of the 21GB database took about 4 hours
+      cpu: 1000m # backups read and compress here; throttled at 50m, a full of the 21GB database took about 4 hours; pinned at the 250m limit during a 26GB incremental on 2026-12-21; one backup:local process is single-threaded, so about 1 core is its ceiling
       memory: 128Mi
   jobs:
     requests:
