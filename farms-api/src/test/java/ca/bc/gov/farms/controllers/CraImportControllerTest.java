@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -48,19 +49,35 @@ class CraImportControllerTest {
     }
 
     @Test
-    void existingApplicationTokenCanStillImport() {
-        verifyImport(token().claim("appid", "workflow").claim("email", EMAIL).build(), "UserId");
+    void rejectsMissingToken() {
+        verifyForbidden(null, EMAIL);
     }
 
     @Test
-    void ignoresEmailFromTokenForAnotherAudience() {
-        verifyImport(token().audience(List.of("other")).claim("scp", "import").claim("email", EMAIL).build(), "UserId");
+    void rejectsMissingAudience() {
+        verifyForbidden(Jwt.withTokenValue("test").header("alg", "test")
+                .claim("scp", "import").claim("email", EMAIL).build(), null);
     }
 
     @Test
-    void keepsExistingAttributionWhenApiClientIdIsMissing() {
+    void rejectsDelegatedTokenWithoutEmailOrAccountName() {
+        verifyForbidden(token().claim("scp", "import").build(), EMAIL);
+    }
+
+    @Test
+    void rejectsApplicationTokenWithoutTrustedSubmitter() {
+        verifyForbidden(token().claim("appid", "workflow").claim("email", EMAIL).build(), null);
+    }
+
+    @Test
+    void rejectsTokenForAnotherAudience() {
+        verifyForbidden(token().audience(List.of("other")).claim("scp", "import").claim("email", EMAIL).build(), null);
+    }
+
+    @Test
+    void rejectsImportWhenApiClientIdIsMissing() {
         ReflectionTestUtils.setField(controller, "apiClientId", "");
-        verifyImport(token().audience(List.of("api://")).claim("scp", "import").claim("email", EMAIL).build(), "UserId");
+        verifyForbidden(token().audience(List.of("api://")).claim("scp", "import").claim("email", EMAIL).build(), null);
     }
 
     @Test
@@ -70,23 +87,26 @@ class CraImportControllerTest {
     }
 
     @Test
-    void ignoresSubmittedEmailForAnotherPrincipal() {
+    void rejectsSubmittedEmailForAnotherPrincipal() {
         ReflectionTestUtils.setField(controller, "craWorkflowPrincipalId", "workflow");
-        verifyImport(token().claim("appid", "farms").claim("oid", "other").build(), EMAIL, "UserId");
+        verifyForbidden(token().claim("appid", "farms").claim("oid", "other").build(), EMAIL);
     }
 
     @Test
-    void ignoresMultipleSubmitterAddressesFromWorkflow() {
+    void rejectsMultipleSubmitterAddressesFromWorkflow() {
         ReflectionTestUtils.setField(controller, "craWorkflowPrincipalId", "workflow");
-        verifyImport(token().claim("appid", "farms").claim("oid", "workflow").build(),
-                EMAIL + ",other@example.com", "UserId");
+        verifyForbidden(token().claim("appid", "farms").claim("oid", "workflow").build(), EMAIL + ",other@example.com");
     }
 
     @Test
-    void ignoresWorkflowAddressWithoutDomainSuffix() {
+    void rejectsWorkflowAddressWithoutDomainSuffix() {
         ReflectionTestUtils.setField(controller, "craWorkflowPrincipalId", "workflow");
-        verifyImport(token().claim("appid", "farms").claim("oid", "workflow").build(),
-                "uploader@example.", "UserId");
+        verifyForbidden(token().claim("appid", "farms").claim("oid", "workflow").build(), "uploader@example.");
+    }
+
+    private void verifyForbidden(Jwt jwt, String workflowSubmitter) {
+        assertEquals(HttpStatus.FORBIDDEN, controller.importCRA("cra.zip", zip, jwt, workflowSubmitter).getStatusCode());
+        verifyNoInteractions(imports, cra);
     }
 
     private void verifyImport(Jwt jwt, String expectedUser) {

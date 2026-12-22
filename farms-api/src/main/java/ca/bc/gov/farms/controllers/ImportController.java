@@ -5,6 +5,7 @@ import java.io.InputStream;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -145,6 +146,9 @@ public class ImportController extends CommonController {
 
         // Use the same submitter for the job record and its staging and processing audit entries.
         String userId = craSubmitter(token, workflowSubmitter);
+        if (userId == null) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         try {
             // Call the service layer to handle the import
             ImportVersionEntity importVersionDto = importService.createImportVersion(
@@ -169,15 +173,14 @@ public class ImportController extends CommonController {
     }
 
     private String craSubmitter(Jwt token, String workflowSubmitter) {
-        // Keep existing CRA callers working when the request cannot be attributed to a person.
         if (token == null) {
             log.info("CRA import submitter unavailable: no JWT principal");
-            return "UserId";
+            return null;
         }
         if (!StringUtils.hasText(apiClientId) || token.getAudience() == null
                 || !(token.getAudience().contains(apiClientId) || token.getAudience().contains("api://" + apiClientId))) {
             log.info("CRA import submitter unavailable: FARMS API audience not verified");
-            return "UserId";
+            return null;
         }
         if (!StringUtils.hasText(token.getClaimAsString("scp"))) {
             // The app-only Power Automate connection forwards the SharePoint trigger's user email.
@@ -189,7 +192,7 @@ public class ImportController extends CommonController {
                 return workflowSubmitter;
             }
             log.info("CRA import submitter unavailable: JWT has no delegated scopes");
-            return "UserId";
+            return null;
         }
 
         // Delegated callers use their signed user claims and cannot override them with the header.
@@ -204,7 +207,7 @@ public class ImportController extends CommonController {
                 + "UPN claim present: {}, unique_name claim present: {}, preferred_username claim present: {})",
                 token.hasClaim("email"), token.hasClaim("upn"), token.hasClaim("unique_name"),
                 token.hasClaim("preferred_username"));
-        return "UserId";
+        return null;
     }
 
     private boolean isSubmitterEmail(String email) {
