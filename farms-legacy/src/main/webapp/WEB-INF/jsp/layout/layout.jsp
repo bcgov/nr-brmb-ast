@@ -176,7 +176,7 @@
       <!-- START FOOTER -->
       <table id="bcgov-footer">
         <tr>
-          <td id="bcgov-footer-info"><w:applicationCode/><c:out value="${screenNumber}"/> v<fmt:message key="application.version"/>  </td>
+          <td id="bcgov-footer-info"><w:applicationCode/><c:out value="${screenNumber}"/> v<w:applicationVersion/>  </td>
           <td><a href="<fmt:message key="bc.gov.copyright.url"/>" id="bcgov-footer-copyright">COPYRIGHT</a></td>
           <td><a href="<fmt:message key="bc.gov.disclaimer.url"/>" id="bcgov-footer-disclaimer">DISCLAIMER</a></td>
           <td><a href="<fmt:message key="bc.gov.privacy.url"/>" id="bcgov-footer-privacy">PRIVACY</a></td>

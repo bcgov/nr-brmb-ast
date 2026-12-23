@@ -27,6 +27,12 @@ on:
       DEPLOYMENT_BRANCH:
         required: false
         type: string
+      # Only for CI builds that deliberately reuse one tag on every run (farms-api-ci.yml). Skips
+      # the TAG format check and the "already exists" check.
+      ALLOW_TAG_OVERWRITE:
+        required: false
+        type: boolean
+        default: false
 
 env:
   DIRECTORY_SUFFIX: ${{ contains(inputs.MICROSERVICE_NAME, '-api') && '-rest-endpoints' || '' }}
@@ -48,6 +54,22 @@ jobs:
         run: |
           if [ -z "${TAG//[[:space:]]/}" ]; then
             echo "::error::TAG must be entered."
+            exit 1
+          fi
+
+      # Applies to every app. The TAG is the image tag, and version tags are never overwritten,
+      # so a typo would stay. For farms-legacy it is also the footer version and is saved with
+      # scenarios as benefits_calculator_version.
+      # Every build is a release candidate, x.y.z-rc.N. The PROD release x.y.z is never built: the
+      # Promote image workflow adds it to the tested rc image. Skipped for the CI build that reuses
+      # a fixed tag (ALLOW_TAG_OVERWRITE).
+      - name: Check TAG format
+        if: ${{ !inputs.ALLOW_TAG_OVERWRITE }}
+        env:
+          TAG: ${{ inputs.TAG }}
+        run: |
+          if ! [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$ ]]; then
+            echo "::error::TAG '$TAG' must be a release candidate like 3.2.0-rc.1. Build the rc, then run Promote image to create the release tag."
             exit 1
           fi
 
@@ -112,6 +134,23 @@ jobs:
           registry: ${{ vars.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Version tags are never overwritten, so a tag always means the same image. The moving
+      # tags (latest, the pom version) are not checked. Only a "not found" answer counts as a
+      # free tag: any other failure (auth, network) stops the build instead of being mistaken for one.
+      - name: Reject a TAG that already exists
+        if: ${{ !inputs.ALLOW_TAG_OVERWRITE }}
+        env:
+          IMAGE: ${{ vars.REGISTRY }}/${{ github.repository_owner }}/${{ inputs.MICROSERVICE_NAME }}:${{ inputs.TAG }}
+        run: |
+          if OUTPUT=$(docker manifest inspect "$IMAGE" 2>&1); then
+            echo "::error::$IMAGE already exists. Version tags are never overwritten; use the next version."
+            exit 1
+          fi
+          if ! grep -qiE "no such manifest|manifest unknown|name unknown|not found" <<< "$OUTPUT"; then
+            echo "::error::Could not check whether $IMAGE exists: $OUTPUT"
+            exit 1
+          fi
 
       - name: Extract metadata (tags, labels) for Docker
         id: meta_pr

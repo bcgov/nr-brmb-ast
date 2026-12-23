@@ -560,10 +560,6 @@ public class InterimSubmissionProcessor extends ChefsSubmissionProcessor<Interim
     return client;
   }
 
-  private String getApplicationVersion() {
-    return configUtil.getValue(ConfigurationKeys.APPLICATION_VERSION);
-  }
-
   private Integer getParticipantPin(InterimSubmissionDataResource data) {
     return data.getAgriStabilityAgriInvestPin();
   }

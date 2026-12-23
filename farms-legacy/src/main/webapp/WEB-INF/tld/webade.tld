@@ -45,6 +45,20 @@
   </tag>
   
   <tag>
+    <name>applicationVersion</name>
+    <tag-class>ca.bc.gov.srm.farm.ui.tag.ApplicationVersionTag</tag-class>
+    <display-name>Display Current Application Version Tag</display-name>
+    <description>Writes the application version, without the release candidate suffix in production, where the full version is the hover text.</description>
+    <attribute>
+      <name>var</name>
+      <required>false</required>
+      <rtexprvalue>true</rtexprvalue>
+      <type>java.lang.String</type>
+      <description>The name of the scripting variable to put the value in</description>
+    </attribute>
+  </tag>
+
+  <tag>
     <name>currentUser</name>
     <tag-class>ca.bc.gov.srm.farm.ui.tag.CurrentUserTag</tag-class>
     <display-name>Display Current User ID Tag</display-name>

@@ -7,7 +7,7 @@ on:
       TAG:
           required: true
           type: string
-          description: Additional tag to apply to images being built
+          description: Release candidate tag for the image, e.g. 3.2.0-rc.1
 
 jobs:
   

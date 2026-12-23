@@ -214,7 +214,7 @@ public class CashMarginsSubmissionProcessor extends ChefsSubmissionProcessor<Cas
     
     Integer participantPin = client.getParticipantPin();
     Integer submissionId = submissionRec.getSubmissionId();
-    String applicationVersion = configUtil.getValue(ConfigurationKeys.APPLICATION_VERSION);
+    String applicationVersion = getApplicationVersion();
     Integer scenarioNumber = null;
     
     createProgramYearIfNeeded(programYear, participantPin);

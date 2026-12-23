@@ -31,7 +31,7 @@ declare
     log_id numeric;
 
     start_time timestamp := null;
-    proc_start_time timestamp := current_timestamp;
+    proc_start_time timestamp := clock_timestamp();
     total_pins numeric := 0;
     completed_pins numeric := 0;
 
@@ -52,7 +52,7 @@ begin
     call farms_import_pkg.update_status(in_version_id, 'Processing Commodities');
     errors := errors + farms_import_pkg.commodities(in_version_id, in_user); -- Z29
 
-    start_time := current_timestamp;
+    start_time := clock_timestamp();
     select count(*)
     into total_pins
     from farms.farm_z01_participant_infos z;
@@ -120,7 +120,7 @@ begin
             '/' || total_pins ||
             ' PINs. Average processing time is ' ||
             trim(to_char(round(
-                extract(epoch from (current_timestamp - start_time)) / completed_pins, 2
+                extract(epoch from (clock_timestamp() - start_time)) / completed_pins, 2
             ), '990.99')) || ' seconds/PIN.'
         );
     end loop;
@@ -148,7 +148,7 @@ begin
         'Processing of ' || completed_pins ||
         ' PINs Completed After ' ||
         trim(to_char(round(
-            extract(epoch from (current_timestamp - proc_start_time)) / 60, 2
+            extract(epoch from (clock_timestamp() - proc_start_time)) / 60, 2
         ), '990.99')) || ' minutes.'
     );
 

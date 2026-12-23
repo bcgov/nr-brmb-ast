@@ -1,0 +1,95 @@
+name: Promote image
+run-name: Promote ${{ inputs.MICROSERVICE_NAME }} ${{ inputs.RC_TAG }}
+
+# Adds the PROD release tag (e.g. 3.2.0) to the image that was built and tested as a release
+# candidate (e.g. 3.2.0-rc.2), without rebuilding it. Both tags then point to the same digest.
+# The release tag is the RC_TAG without its -rc.N suffix.
+# For farms-legacy, the image keeps its 3.2.0-rc.2 version stamp and PROD drops the -rc.N suffix
+# from the version it shows and saves (ApplicationVersionUtils), so PROD displays 3.2.0.
+#
+# Run "openshift deploy" with the release tag afterwards to deploy to PROD.
+
+on:
+  workflow_dispatch:
+    inputs:
+      # GitHub always preselects the first choice option, so the list starts with a
+      # placeholder that is rejected - forces an explicit selection.
+      MICROSERVICE_NAME:
+        required: true
+        type: choice
+        options:
+          - "-- select --"
+          - farms-api
+          - farms-legacy
+      RC_TAG:
+        required: true
+        type: string
+        description: The tested release candidate tag, e.g. 3.2.0-rc.2. It is promoted to the release tag without its -rc.N suffix, e.g. 3.2.0
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      MICROSERVICE_NAME: ${{ inputs.MICROSERVICE_NAME }}
+      RC_TAG: ${{ inputs.RC_TAG }}
+      IMAGE: ${{ vars.REGISTRY }}/${{ github.repository_owner }}/${{ inputs.MICROSERVICE_NAME }}
+    steps:
+      - name: Validate inputs
+        run: |
+          if [ "$MICROSERVICE_NAME" == "-- select --" ] || [ -z "${MICROSERVICE_NAME//[[:space:]]/}" ]; then
+            echo "::error::MICROSERVICE_NAME must be selected."
+            exit 1
+          fi
+          if ! [[ "$RC_TAG" =~ ^([0-9]+\.[0-9]+\.[0-9]+)-rc\.[0-9]+$ ]]; then
+            echo "::error::RC_TAG '$RC_TAG' must look like 3.2.0-rc.2."
+            exit 1
+          fi
+          # The release tag is the RC_TAG without its -rc.N suffix, for the steps that follow.
+          echo "RELEASE_TAG=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ vars.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Version tags are never overwritten. Only a "not found" answer counts as a free tag: any
+      # other failure (auth, network) stops the promotion instead of being mistaken for one.
+      - name: Check the release tag is free and the release candidate exists
+        run: |
+          if OUTPUT=$(docker manifest inspect "$IMAGE:$RELEASE_TAG" 2>&1); then
+            echo "::error::$IMAGE:$RELEASE_TAG already exists. Version tags are never overwritten."
+            exit 1
+          fi
+          if ! grep -qiE "no such manifest|manifest unknown|name unknown|not found" <<< "$OUTPUT"; then
+            echo "::error::Could not check whether $IMAGE:$RELEASE_TAG exists: $OUTPUT"
+            exit 1
+          fi
+          if ! OUTPUT=$(docker manifest inspect "$IMAGE:$RC_TAG" 2>&1); then
+            echo "::error::Release candidate $IMAGE:$RC_TAG was not found: $OUTPUT"
+            exit 1
+          fi
+
+      - name: Tag the release candidate image as the release
+        run: docker buildx imagetools create --tag "$IMAGE:$RELEASE_TAG" "$IMAGE:$RC_TAG"
+
+      - name: Confirm both tags are the same image
+        run: |
+          RC_DIGEST=$(docker buildx imagetools inspect "$IMAGE:$RC_TAG" | awk '/^Digest:/ {print $2; exit}')
+          RELEASE_DIGEST=$(docker buildx imagetools inspect "$IMAGE:$RELEASE_TAG" | awk '/^Digest:/ {print $2; exit}')
+          if [ -z "$RC_DIGEST" ] || [ "$RC_DIGEST" != "$RELEASE_DIGEST" ]; then
+            echo "::error::Digests differ or are missing: $RC_TAG='$RC_DIGEST' $RELEASE_TAG='$RELEASE_DIGEST'"
+            exit 1
+          fi
+          echo "$IMAGE:$RC_TAG and :$RELEASE_TAG are both $RC_DIGEST"
+          {
+            echo "### Promoted $MICROSERVICE_NAME $RC_TAG to $RELEASE_TAG"
+            echo ""
+            echo "Digest: \`$RC_DIGEST\`"
+            echo ""
+            echo "Next: run **openshift deploy** with TAG \`$RELEASE_TAG\`."
+          } >> "$GITHUB_STEP_SUMMARY"

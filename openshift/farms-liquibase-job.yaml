@@ -36,6 +36,9 @@ spec:
             export POSTGRES_READ_ONLY_PASSWORD="{{ .Data.data.POSTGRES_READ_ONLY_PASSWORD }}"
           {{- end }}          
     spec:
+      # Set on the pod as well as the Job: a pod with a deadline counts against compute-time-bound-quota, which is
+      # otherwise unused, instead of compute-long-running-quota, which the apps and database already fill
+      activeDeadlineSeconds: 1800
       serviceAccountName: #{LICENSE_PLATE}#-vault
       containers:
       - name: farms-liquibase-#{ENV}#

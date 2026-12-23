@@ -14,7 +14,7 @@ begin
         import_state_code = (case when r = 0 then 'IC' else 'IPC' end),
         revision_count = revision_count + 1,
         who_updated = in_user,
-        when_updated = current_timestamp
+        when_updated = clock_timestamp()
     where import_version_id = in_version_id;
 exception
     when others then
@@ -23,7 +23,7 @@ exception
             import_state_code = 'IF',
             revision_count = revision_count + 1,
             who_updated = in_user,
-            when_updated = current_timestamp
+            when_updated = clock_timestamp()
         where import_version_id = in_version_id;
         raise;
 end;

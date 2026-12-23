@@ -15,6 +15,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | `openshift/` | Raw K8s/OpenShift manifest templates (Deployment/Service/Route/etc.) for `farms-api`, `farms-legacy`, and the `farms-liquibase` migration Job |
 | `load-tests/` | JMeter plans load-testing `farms-api` |
 | `farms-api-postman/` | Postman (Git-sync format) collections exercising `farms-api`, mirroring its resource areas |
+| `cdogs/templates/` | The Word (`.docx`) templates uploaded to CDOGS (Common Document Generation Service, Carbone-based) that `farms-legacy` renders into PDFs for CHEFS forms (adjustment, cash margins, coverage notice, interim, NOL, NPP, opt-out, statement A, supplemental). Not code, so global searches scoped to `src/` miss them; grep or unzip them to inspect tags (the `{d.x:formatter()}` markup is in `word/*.xml`) |
 
 `farms-legacy` and `farms-api` are two separate applications against the *same* database (`farms-liquibase` schema) — not a legacy-app-being-replaced-by-a-new-one split where the old one goes away, but two live front ends. When a change touches the DB, check both apps for callers before assuming only one needs updating.
 
