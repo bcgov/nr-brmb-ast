@@ -959,10 +959,17 @@ public class NppSubmissionProcessor extends ChefsSubmissionProcessor<NppSubmissi
     task.setAccountIdParameter(accountId);
 
     CrmNppTaskResource newTask = crmDao.createValidNppTask(task, queueId);
-    
+
+    clearPriorOptOut(crmAccount);
     setSubmissionProcessed(submissionGuid, newTask);
     
     return newTask;
+  }
+
+  protected void clearPriorOptOut(CrmAccountResource account) throws ServiceException {
+    if (account != null && account.isOptedOut() && StringUtils.isNotBlank(account.getAccountid())) {
+      crmDao.clearAccountOptOut(account.getAccountid());
+    }
   }
 
   private CrmTaskResource createValidationErrorTask(CrmAccountResource crmAccount, NppSubmissionDataResource data,

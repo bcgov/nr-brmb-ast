@@ -23,6 +23,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ca.bc.gov.srm.farm.chefs.database.ChefsFormTypeCodes;
+import ca.bc.gov.srm.farm.chefs.processor.NppSubmissionProcessor;
 import ca.bc.gov.srm.farm.chefs.processor.OptOutSubmissionProcessor;
 import ca.bc.gov.srm.farm.chefs.processor.OptOutSubmissionValidator;
 import ca.bc.gov.srm.farm.chefs.resource.optOut.OptOutSubmissionDataResource;
@@ -257,6 +258,51 @@ public class OptOutSubmissionTest {
     assertEquals("PD", data.getAuthorizationSignatureDate());
     assertEquals("R", data.getRepresentativeSignature());
     assertEquals("RD", data.getRepresentativeSignatureDate());
+  }
+
+  @Test void nppResetSendsExplicitNullsAndOnlyTouchesAccountOptOutFields() {
+    JsonNode json = new ObjectMapper().valueToTree(new CrmAccountOptOutResetResource());
+    assertEquals(3, json.size());
+    assertTrue(json.path("vsi_quitagristabilityprogram").isBoolean());
+    assertFalse(json.path("vsi_quitagristabilityprogram").booleanValue());
+    assertTrue(json.path("vsi_quitagristabilityprogramdate").isNull());
+    assertTrue(json.path("vsi_QuitAgristabilityProgramYearApplied").isNull());
+  }
+
+  @Test void nppClearsAnExistingOptOutRegardlessOfProgramYear() throws Exception {
+    ObjectMapper mapper = new ObjectMapper();
+    String json = "{\"accountid\":\"account-1\",\"vsi_quitagristabilityprogram\":true,"
+        + "\"_vsi_quitagristabilityprogramyearapplied_value\":\"year-2026\"}";
+    CrmAccountResource account = mapper.readValue(json, CrmAccountResource.class);
+    CrmAccountResource ordinaryAccount = new CrmAccountResource();
+    ordinaryAccount.setAccountid("account-1");
+    assertEquals(mapper.writeValueAsString(ordinaryAccount), mapper.writeValueAsString(account));
+
+    List<String> resets = new ArrayList<>();
+    class ReturningNpp extends NppSubmissionProcessor {
+      ReturningNpp() {
+        super(null, ChefsConstants.USER_TYPE_BASIC_BCEID);
+        crmDao = new CrmRestApiDao() {
+          @Override public void clearAccountOptOut(String id) {
+            resets.add(id);
+          }
+        };
+      }
+      void processReturn(CrmAccountResource participant) throws ServiceException {
+        clearPriorOptOut(participant);
+      }
+    }
+    ReturningNpp processor = new ReturningNpp();
+    processor.processReturn(null);
+    processor.processReturn(ordinaryAccount);
+    processor.processReturn(mapper.readValue(json.replace("true", "false"), CrmAccountResource.class));
+    processor.processReturn(mapper.readValue(json.replace("account-1", ""), CrmAccountResource.class));
+    assertTrue(resets.isEmpty());
+
+    processor.processReturn(account);
+    processor.processReturn(mapper.readValue(
+        "{\"accountid\":\"account-2\",\"vsi_quitagristabilityprogram\":true}", CrmAccountResource.class));
+    assertEquals(java.util.Arrays.asList("account-1", "account-2"), resets);
   }
 
   @Test void accountPatchContainsOnlyTheFlowInputs() {

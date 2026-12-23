@@ -32,6 +32,7 @@ import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ca.bc.gov.srm.farm.crm.resource.CrmAccountAnnotationResource;
+import ca.bc.gov.srm.farm.crm.resource.CrmAccountOptOutResetResource;
 import ca.bc.gov.srm.farm.crm.resource.CrmAccountOptOutUpdateResource;
 import ca.bc.gov.srm.farm.crm.resource.CrmAccountResource;
 import ca.bc.gov.srm.farm.crm.resource.CrmBenefitResource;
@@ -213,6 +214,10 @@ public class CrmRestApiDao extends RestApiDao {
     }
 
     return account;
+  }
+
+  public void clearAccountOptOut(String accountId) throws ServiceException {
+    super.patch(new CrmAccountOptOutResetResource(), crmConfig.getAccountUpdateUrl(accountId));
   }
 
   public CrmAccountResource updateAccount(CrmAccountResource account) throws ServiceException {
