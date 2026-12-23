@@ -49,8 +49,8 @@ public class ImportController extends CommonController {
     @Value("${CLIENT_ID:}")
     private String apiClientId;
 
-    @Value("${CRA_IMPORT_WORKFLOW_PRINCIPAL_ID:}")
-    private String craWorkflowPrincipalId;
+    @Value("${FARMS_API_SERVICE_PRINCIPAL_ID:}")
+    private String farmsApiServicePrincipalId;
 
     @Autowired
     private ImportFMVService importFMVService;
@@ -185,8 +185,8 @@ public class ImportController extends CommonController {
         if (!StringUtils.hasText(token.getClaimAsString("scp"))) {
             // The app-only Power Automate connection forwards the SharePoint trigger's user email.
             // Trust the header only when the signed token matches the configured Entra application and principal.
-            if (StringUtils.hasText(craWorkflowPrincipalId)
-                    && craWorkflowPrincipalId.equals(token.getClaimAsString("oid"))
+            if (StringUtils.hasText(farmsApiServicePrincipalId)
+                    && farmsApiServicePrincipalId.equals(token.getClaimAsString("oid"))
                     && apiClientId.equals(token.getClaimAsString("appid"))
                     && isSubmitterEmail(workflowSubmitter)) {
                 return workflowSubmitter;

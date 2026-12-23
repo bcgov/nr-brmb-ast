@@ -96,12 +96,12 @@ spec:
                 configMapKeyRef:
                   name: farms-api-config-#{ENV}#
                   key: CLIENT_ID
-            # Set this in the target environment to enable trusted CRA submitter forwarding.
-            - name: CRA_IMPORT_WORKFLOW_PRINCIPAL_ID
+            # Object ID of the shared FARMS API service principal.
+            - name: FARMS_API_SERVICE_PRINCIPAL_ID
               valueFrom:
                 configMapKeyRef:
                   name: farms-api-config-#{ENV}#
-                  key: CRA_IMPORT_WORKFLOW_PRINCIPAL_ID
+                  key: FARMS_API_SERVICE_PRINCIPAL_ID
                   optional: true
             - name: CLIENT_SECRET
               valueFrom:

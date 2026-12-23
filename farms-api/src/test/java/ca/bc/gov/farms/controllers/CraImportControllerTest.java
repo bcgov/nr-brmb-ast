@@ -82,25 +82,25 @@ class CraImportControllerTest {
 
     @Test
     void usesSubmittedEmailForConfiguredWorkflowPrincipal() {
-        ReflectionTestUtils.setField(controller, "craWorkflowPrincipalId", "workflow");
+        ReflectionTestUtils.setField(controller, "farmsApiServicePrincipalId", "workflow");
         verifyImport(token().claim("appid", "farms").claim("oid", "workflow").build(), EMAIL, EMAIL);
     }
 
     @Test
     void rejectsSubmittedEmailForAnotherPrincipal() {
-        ReflectionTestUtils.setField(controller, "craWorkflowPrincipalId", "workflow");
+        ReflectionTestUtils.setField(controller, "farmsApiServicePrincipalId", "workflow");
         verifyForbidden(token().claim("appid", "farms").claim("oid", "other").build(), EMAIL);
     }
 
     @Test
     void rejectsMultipleSubmitterAddressesFromWorkflow() {
-        ReflectionTestUtils.setField(controller, "craWorkflowPrincipalId", "workflow");
+        ReflectionTestUtils.setField(controller, "farmsApiServicePrincipalId", "workflow");
         verifyForbidden(token().claim("appid", "farms").claim("oid", "workflow").build(), EMAIL + ",other@example.com");
     }
 
     @Test
     void rejectsWorkflowAddressWithoutDomainSuffix() {
-        ReflectionTestUtils.setField(controller, "craWorkflowPrincipalId", "workflow");
+        ReflectionTestUtils.setField(controller, "farmsApiServicePrincipalId", "workflow");
         verifyForbidden(token().claim("appid", "farms").claim("oid", "workflow").build(), "uploader@example.");
     }
 
