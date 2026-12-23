@@ -918,7 +918,7 @@ public class NppSubmissionProcessor extends ChefsSubmissionProcessor<NppSubmissi
     }
   }
 
-  private CrmNppTaskResource createValidNppTask(NppSubmissionDataResource data, Integer participantPin,
+  protected CrmNppTaskResource createValidNppTask(NppSubmissionDataResource data, Integer participantPin,
       CrmAccountResource crmAccount, String optionalMessage, String submissionGuid) throws ServiceException {
     logger.debug("Creating valid NPP task...");
 
@@ -959,10 +959,24 @@ public class NppSubmissionProcessor extends ChefsSubmissionProcessor<NppSubmissi
     task.setAccountIdParameter(accountId);
 
     CrmNppTaskResource newTask = crmDao.createValidNppTask(task, queueId);
-    
+
+    clearPriorOptOut(crmAccount, submissionGuid);
     setSubmissionProcessed(submissionGuid, newTask);
     
     return newTask;
+  }
+
+  private void clearPriorOptOut(CrmAccountResource account, String submissionGuid) throws ServiceException {
+    if (account != null && account.isOptedOut() && StringUtils.isNotBlank(account.getAccountid())) {
+      String accountId = account.getAccountid();
+      try {
+        crmDao.clearAccountOptOut(accountId);
+        logger.info("Cleared CORE opt-out for NPP submission {} and account {}", submissionGuid, accountId);
+      } catch (ServiceException e) {
+        logger.error("Failed to clear CORE opt-out for NPP submission {} and account {}", submissionGuid, accountId);
+        throw e;
+      }
+    }
   }
 
   private CrmTaskResource createValidationErrorTask(CrmAccountResource crmAccount, NppSubmissionDataResource data,
@@ -1117,7 +1131,7 @@ public class NppSubmissionProcessor extends ChefsSubmissionProcessor<NppSubmissi
     return DateUtils.convertToDate(ld.minusYears(1).plusDays(1));
   }
 
-  private Client getClientByParticipantPin(Integer participantPin) throws ServiceException {
+  protected Client getClientByParticipantPin(Integer participantPin) throws ServiceException {
     Client client = null;
     try {
       if (participantPin != null) {

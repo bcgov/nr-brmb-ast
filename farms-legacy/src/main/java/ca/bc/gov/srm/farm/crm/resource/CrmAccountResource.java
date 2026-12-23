@@ -16,6 +16,7 @@ import org.apache.commons.lang.StringUtils;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import ca.bc.gov.srm.farm.domain.Client;
 
@@ -23,6 +24,13 @@ import ca.bc.gov.srm.farm.domain.Client;
  * @author awilkinson
  */
 public class CrmAccountResource extends CrmResource {
+  // Read from CORE only. Ordinary account updates must never write this flag.
+  @JsonProperty(value = "vsi_quitagristabilityprogram", access = JsonProperty.Access.WRITE_ONLY)
+  private boolean optedOut;
+
+  public boolean isOptedOut() {
+    return optedOut;
+  }
   
   @JsonInclude(Include.NON_NULL)
   private String accountid;

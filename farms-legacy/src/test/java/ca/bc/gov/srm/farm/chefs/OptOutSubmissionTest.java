@@ -9,6 +9,7 @@ import java.sql.Connection;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.Collection;
 import java.util.HashMap;
@@ -23,8 +24,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ca.bc.gov.srm.farm.chefs.database.ChefsFormTypeCodes;
+import ca.bc.gov.srm.farm.chefs.processor.NppSubmissionProcessor;
 import ca.bc.gov.srm.farm.chefs.processor.OptOutSubmissionProcessor;
 import ca.bc.gov.srm.farm.chefs.processor.OptOutSubmissionValidator;
+import ca.bc.gov.srm.farm.chefs.resource.npp.NppSubmissionDataResource;
 import ca.bc.gov.srm.farm.chefs.resource.optOut.OptOutSubmissionDataResource;
 import ca.bc.gov.srm.farm.chefs.resource.submission.*;
 import ca.bc.gov.srm.farm.configuration.ConfigurationKeys;
@@ -36,6 +39,7 @@ import ca.bc.gov.srm.farm.dao.OptOutSubmissionDAO;
 import ca.bc.gov.srm.farm.dao.OptOutSubmissionDAO.AccountHandoff;
 import ca.bc.gov.srm.farm.domain.Client;
 import ca.bc.gov.srm.farm.domain.chefs.ChefsSubmission;
+import ca.bc.gov.srm.farm.domain.codes.ParticipantClassCodes;
 import ca.bc.gov.srm.farm.exception.ServiceException;
 
 /** Local tests only: no Oracle, CHEFS or CORE connections or credentials. */
@@ -90,10 +94,10 @@ public class OptOutSubmissionTest {
     return client;
   }
 
-  private static SubmissionParentResource<OptOutSubmissionDataResource> submission(String guid, OptOutSubmissionDataResource data) {
-    SubmissionResource<OptOutSubmissionDataResource> submission = new SubmissionResource<>();
+  private static <T extends ChefsSubmissionDataResource> SubmissionParentResource<T> submission(String guid, T data) {
+    SubmissionResource<T> submission = new SubmissionResource<>();
     submission.setData(data);
-    SubmissionParentResource<OptOutSubmissionDataResource> metadata = new SubmissionParentResource<>();
+    SubmissionParentResource<T> metadata = new SubmissionParentResource<>();
     metadata.setSubmissionGuid(guid);
     metadata.setDraft(false);
     metadata.setCreatedAt(Date.from(Instant.parse("2026-12-04T03:00:00Z")));
@@ -257,6 +261,118 @@ public class OptOutSubmissionTest {
     assertEquals("PD", data.getAuthorizationSignatureDate());
     assertEquals("R", data.getRepresentativeSignature());
     assertEquals("RD", data.getRepresentativeSignatureDate());
+  }
+
+  @Test void nppResetSendsExplicitNullsAndOnlyTouchesAccountOptOutFields() {
+    JsonNode json = new ObjectMapper().valueToTree(new CrmAccountOptOutResetResource());
+    assertEquals(3, json.size());
+    assertTrue(json.path("vsi_quitagristabilityprogram").isBoolean());
+    assertFalse(json.path("vsi_quitagristabilityprogram").booleanValue());
+    assertTrue(json.path("vsi_quitagristabilityprogramdate").isNull());
+    assertTrue(json.path("vsi_QuitAgristabilityProgramYearApplied").isNull());
+  }
+
+  private static CrmAccountResource optedOutAccount(int year) throws Exception {
+    return new ObjectMapper().readValue("{\"accountid\":\"account-1\",\"vsi_quitagristabilityprogram\":true,"
+        + "\"_vsi_quitagristabilityprogramyearapplied_value\":\"year-" + year + "\"}", CrmAccountResource.class);
+  }
+
+  @Test void ordinaryAccountUpdatesOmitOptOutFields() throws Exception {
+    ObjectMapper mapper = new ObjectMapper();
+    CrmAccountResource ordinaryAccount = new CrmAccountResource();
+    ordinaryAccount.setAccountid("account-1");
+    assertEquals(mapper.writeValueAsString(ordinaryAccount), mapper.writeValueAsString(optedOutAccount(2026)));
+  }
+
+  @Test void regularNppClearsPriorYearOptOutAfterTaskCreation() throws Exception {
+    NppHarness processor = new NppHarness();
+    processor.finish(optedOutAccount(2025));
+    assertEquals(Arrays.asList("task", "reset account-1", "processed"), processor.events);
+  }
+
+  @Test void lateNppClearsSameYearOptOutAfterTaskCreation() throws Exception {
+    NppHarness processor = new NppHarness();
+    processor.data.setLateParticipant(true);
+    processor.finish(optedOutAccount(2026));
+    assertEquals(Arrays.asList("late task", "reset account-1", "processed"), processor.events);
+  }
+
+  @Test void nppSkipsResetForNewAccountOrMissingAccountId() throws Exception {
+    CrmAccountResource newAccount = new CrmAccountResource();
+    newAccount.setAccountid("new-account");
+    CrmAccountResource missingId = optedOutAccount(2025);
+    missingId.setAccountid("");
+    for (CrmAccountResource account : new CrmAccountResource[] {newAccount, missingId, null}) {
+      NppHarness processor = new NppHarness();
+      processor.finish(account);
+      assertEquals(Arrays.asList("task", "processed"), processor.events);
+    }
+  }
+
+  @Test void invalidNppDoesNotClearOptOut() throws Exception {
+    NppHarness processor = new NppHarness();
+    processor.core.account = optedOutAccount(2025);
+    ChefsSubmission record = new ChefsSubmission();
+    record.setSubmissionStatusCode(SUBMITTED);
+    processor.getSubmissionRecordMap().put("request", record);
+    // No farm type or productive units.
+    processor.processSubmission(submission("request", processor.data));
+    assertEquals(1, processor.core.validationTasks);
+    assertEquals(Arrays.asList("invalid"), processor.events);
+  }
+
+  @Test void failedNppTaskLeavesOptOutUntouched() throws Exception {
+    NppHarness processor = new NppHarness();
+    processor.failTask = true;
+    assertThrows(ServiceException.class, () -> processor.finish(optedOutAccount(2025)));
+    assertEquals(Arrays.asList("task"), processor.events);
+  }
+
+  @Test void failedResetDoesNotMarkNppProcessed() throws Exception {
+    NppHarness processor = new NppHarness();
+    processor.failReset = true;
+    assertThrows(ServiceException.class, () -> processor.finish(optedOutAccount(2025)));
+    assertEquals(Arrays.asList("task", "reset account-1"), processor.events);
+  }
+
+  private static class NppHarness extends NppSubmissionProcessor {
+    final NppSubmissionDataResource data = new NppSubmissionDataResource();
+    final List<String> events = new ArrayList<>();
+    boolean failTask;
+    boolean failReset;
+    final FakeCore core = new FakeCore() {
+      @Override public CrmNppTaskResource createValidNppTask(CrmNppTaskResource task, String queue) throws ServiceException {
+        events.add(task.getSubject().contains(" LATE ") ? "late task" : "task");
+        if (failTask) throw new ServiceException("Task creation failed");
+        return task;
+      }
+      @Override public void clearAccountOptOut(String id) throws ServiceException {
+        events.add("reset " + id);
+        if (failReset) throw new ServiceException("Reset failed");
+      }
+    };
+
+    NppHarness() {
+      super(null, ChefsConstants.USER_TYPE_BASIC_BCEID);
+      crmDao = core;
+      submissionRecordMap = new HashMap<>();
+      data.setLateParticipant(false);
+      data.setAgriStabilityAgriInvestPin(12345678);
+      data.setFiscalYearEnd(Date.from(Instant.parse("2026-12-31T12:00:00Z")));
+      data.setWhatIsYourMainFarmingActivity("cattle");
+    }
+
+    void finish(CrmAccountResource account) throws ServiceException {
+      createValidNppTask(data, data.getAgriStabilityAgriInvestPin(), account, null, "request");
+    }
+
+    @Override protected Client getClientByParticipantPin(Integer pin) {
+      Client participant = client();
+      participant.setParticipantClassCode(ParticipantClassCodes.INDIVIDUAL);
+      return participant;
+    }
+    @Override protected void setSubmissionProcessed(String guid, CrmTaskResource task) { events.add("processed"); }
+    @Override protected void setSubmissionInvalid(String guid, CrmTaskResource task) { events.add("invalid"); }
   }
 
   @Test void accountPatchContainsOnlyTheFlowInputs() {
