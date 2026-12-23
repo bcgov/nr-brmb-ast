@@ -222,6 +222,7 @@ jobs:
 
 
           #API variables
+          FARMS_API_SERVICE_PRINCIPAL_ID: ${{ vars.FARMS_API_SERVICE_PRINCIPAL_ID }}
           API_CPU_REQUEST: ${{ vars.API_CPU_REQUEST }}
           API_CPU_LIMIT: ${{ vars.API_CPU_LIMIT }}
           API_MEMORY_REQUEST: ${{ vars.API_MEMORY_REQUEST }}
@@ -283,6 +284,17 @@ jobs:
           BCFARMS_CLIENT_ID: ${{ secrets.BCFARMS_CLIENT_ID }}
           BCFARMS_CLIENT_SECRET: ${{ secrets.BCFARMS_CLIENT_SECRET }}
           BCFARMS_HOME_PAGE: ${{ vars.BCFARMS_HOME_PAGE }}
+
+      - name: Verify FARMS API service principal in the rendered PROD API ConfigMap
+        if: inputs.MICROSERVICE_NAME == 'farms-api' && inputs.ENVIRONMENT_NAME == 'prod'
+        env:
+          PRINCIPAL_ID: ${{ vars.FARMS_API_SERVICE_PRINCIPAL_ID }}
+        run: |
+          if [[ ! "$PRINCIPAL_ID" =~ [^[:space:]] ]] ||
+             ! grep -Fxq "  FARMS_API_SERVICE_PRINCIPAL_ID: '$PRINCIPAL_ID'" staging/farms-api-configmap.yaml; then
+            echo "::error::FARMS_API_SERVICE_PRINCIPAL_ID is missing, blank, or was not applied to the PROD API ConfigMap."
+            exit 1
+          fi
 
       #Explicit install of oc cli tool
       - name: Install oc
