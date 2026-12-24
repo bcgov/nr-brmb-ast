@@ -3,6 +3,7 @@ package ca.bc.gov.srm.farm.chefs.resource.statementA;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
+import ca.bc.gov.srm.farm.chefs.resource.common.PartnershipMapper;
 import ca.bc.gov.srm.farm.domain.FarmingOperation;
 
 /** Maps the amounts for one Statement A operation without trusting the submitted calculated total. */
@@ -21,10 +22,7 @@ public final class StatementAOperationMapper {
     operation.setNetIncomeAfterAdj(data.getNetIncomeAfterAdjustments());
     operation.setAccountingCode("cash".equals(data.getAccountingMethod()) ? "2" : "1");
 
-    if ("partnership".equals(data.getBusinessStructure()) && data.getFarmingOperationPercentage() != null
-        && data.getFarmingOperationPercentage() > 0) {
-      operation.setPartnershipPercent(data.getFarmingOperationPercentage() / 100.0);
-    }
+    PartnershipMapper.applyOperationShare(operation, data.getBusinessStructure(), data.getFarmingOperationPercentage());
 
     // Older submissions have no netFarmingIncome field. For those, keep the 0.0 set when the operation was created.
     if (data.getNetFarmingIncome() != null) {

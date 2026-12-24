@@ -14,7 +14,6 @@ import static ca.bc.gov.srm.farm.chefs.ChefsConstants.*;
 import static ca.bc.gov.srm.farm.chefs.forms.ChefsFormConstants.*;
 import static ca.bc.gov.srm.farm.log.LoggingUtils.*;
 
-import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.text.ParseException;
@@ -36,7 +35,7 @@ import ca.bc.gov.srm.farm.chefs.resource.common.CropGrid;
 import ca.bc.gov.srm.farm.chefs.resource.common.CustomFeedGrid;
 import ca.bc.gov.srm.farm.chefs.resource.common.NurseryGrid;
 import ca.bc.gov.srm.farm.chefs.resource.common.OtherPucGrid;
-import ca.bc.gov.srm.farm.chefs.resource.statementA.StatementAPartner;
+import ca.bc.gov.srm.farm.chefs.resource.common.PartnershipMapper;
 import ca.bc.gov.srm.farm.chefs.resource.statementA.StatementASubmissionDataResource;
 import ca.bc.gov.srm.farm.chefs.resource.statementA.StatementAOperationMapper;
 import ca.bc.gov.srm.farm.chefs.resource.submission.SubmissionParentResource;
@@ -230,8 +229,7 @@ public abstract class StatementASubmissionProcessor extends ChefsSubmissionProce
       calculatorService.updateFarmingOperation(fo, user);
 
       scenario = calculatorService.loadScenario(participantPin, programYear, scenario.getScenarioNumber());
-      List<FarmingOperationPartner> partners = new ArrayList<>();
-      populatePartners(data, fo, partners);
+      List<FarmingOperationPartner> partners = PartnershipMapper.mapPartners(data.getPartnershipGrid(), fo, readDAO::readClient);
       if (!partners.isEmpty()) {
         calculatorService.updateFarmingOperationPartners(scenario, new ArrayList<>(), partners, new ArrayList<>(), user);
       }
@@ -260,31 +258,6 @@ public abstract class StatementASubmissionProcessor extends ChefsSubmissionProce
     this.triageImportVersionId = triageService.queueBenefitTriage(triageJobDescription, connection, user);
   }
 
-
-  private void populatePartners(StatementASubmissionDataResource data, FarmingOperation fo, List<FarmingOperationPartner> partners)
-      throws ServiceException {
-    if (data.getPartnershipGrid() != null && data.getPartnershipGrid().size() > 0) {
-      for (StatementAPartner sap : data.getPartnershipGrid()) {
-        if (sap.getPin() != null) {
-          FarmingOperationPartner p = new FarmingOperationPartner();
-          p.setFarmingOperation(fo);
-          p.setParticipantPin(sap.getPin());
-          Client client = getClientByParticipantPin(sap.getPin());
-          if (client != null) {
-            p.setFirstName(client.getOwner().getFirstName());
-            p.setLastName(client.getOwner().getLastName());
-            p.setCorpName(client.getOwner().getCorpName());
-          }
-          if (sap.getPercent() != null && sap.getPercent() > 0) {
-            p.setPartnerPercent(BigDecimal.valueOf(sap.getPercent() / 100));
-          } else {
-            p.setPartnerPercent(BigDecimal.valueOf(0));
-          }
-          partners.add(p);
-        }
-      }
-    }
-  }
 
   private void populateCrmAccount(Integer participantPin, CrmAccountResource crmAccount) throws ServiceException {
     Client client = getClientByParticipantPin(participantPin);
