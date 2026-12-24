@@ -14,7 +14,7 @@ RUN ls
 
 ENV TOMCAT_HOME=/usr/local/tomcat \
   CATALINA_HOME=/usr/local/tomcat \
-  CATALINA_OPTS='-Xmx400m -Xms200m -server' \
+  CATALINA_OPTS='-Xmx800m -Xms200m -server -XX:+ExitOnOutOfMemoryError' \
   VIRUS_SCAN_DIR=/app6/apps/data/farm
 
 RUN rm -rf /usr/local/tomcat/webapps/ROOT  &&\
