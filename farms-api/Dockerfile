@@ -7,7 +7,7 @@ RUN ls
 
 ENV TOMCAT_HOME=/usr/local/tomcat \
   CATALINA_HOME=/usr/local/tomcat \
-  CATALINA_OPTS='-Xmx400m -Xms200m -server'
+  CATALINA_OPTS='-Xmx600m -Xms200m -server -XX:+ExitOnOutOfMemoryError'
 
 RUN rm -rf /usr/local/tomcat/webapps/ROOT  &&\
   mkdir /usr/local/tomcat/webapps/farms-api#v1 &&\
