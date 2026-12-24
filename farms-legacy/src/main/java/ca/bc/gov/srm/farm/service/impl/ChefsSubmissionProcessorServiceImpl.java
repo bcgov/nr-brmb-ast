@@ -28,6 +28,7 @@ import ca.bc.gov.srm.farm.chefs.resource.common.InputGrid;
 import ca.bc.gov.srm.farm.chefs.resource.common.LivestockGrid;
 import ca.bc.gov.srm.farm.chefs.resource.common.NurseryGrid;
 import ca.bc.gov.srm.farm.chefs.resource.common.OtherPucGrid;
+import ca.bc.gov.srm.farm.chefs.resource.common.PartnershipMapper;
 import ca.bc.gov.srm.farm.chefs.resource.common.PayableGrid;
 import ca.bc.gov.srm.farm.chefs.resource.common.ReceivablesGrid;
 import ca.bc.gov.srm.farm.chefs.resource.coverage.CoverageCommodityGrid;
@@ -132,7 +133,17 @@ public class ChefsSubmissionProcessorServiceImpl extends BaseService implements 
 
       FarmingOperation farmingOperation = createFarmingOperation(data.getFiscalYearStartDate(),
           data.getFiscalYearEndDate(), programYearVersionId);
+      PartnershipMapper.applyOperationShare(farmingOperation, data.getBusinessStructure(), data.getFarmingOperationPercentage());
       calculatorDAO.createFarmingOperation(transaction, farmingOperation, user);
+
+      @SuppressWarnings("resource")
+      Connection connection = (Connection) transaction.getDatastore();
+      ReadDAO readDAO = new ReadDAO(connection);
+      List<FarmingOperationPartner> partners = PartnershipMapper.mapPartners(data.getPartnershipGrid(), farmingOperation,
+          readDAO::readClient);
+      if (!partners.isEmpty()) {
+        calculatorDAO.createPartners(transaction, partners, user);
+      }
 
       List<ProductiveUnitCapacity> pucList = createPucList(data, farmingOperation);
       createProductiveUnitCapacities(transaction, pucList, user);
@@ -157,8 +168,6 @@ public class ChefsSubmissionProcessorServiceImpl extends BaseService implements 
       chefsScenarioId = calculatorDAO.createScenario(transaction, programYearVersionId, ScenarioTypeCodes.CHEF,
           ScenarioCategoryCodes.CHEF_INTRM, user);
       
-      @SuppressWarnings("resource")
-      Connection connection = (Connection) transaction.getDatastore();
       chefsDatabaseDao.updateScenarioSubmissionId(connection, chefsScenarioId, submissionId, user);
       
       userScenarioNumber = calculatorDAO.saveScenarioAsNew(transaction, chefsScenarioId, ScenarioTypeCodes.USER,

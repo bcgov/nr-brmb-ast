@@ -52,6 +52,8 @@ import ca.bc.gov.srm.farm.chefs.resource.interim.InterimSubmissionDataResource;
 import ca.bc.gov.srm.farm.chefs.resource.interim.InterimSubmissionRequestDataResource;
 import ca.bc.gov.srm.farm.chefs.resource.interim.InventoryGridLivestock;
 import ca.bc.gov.srm.farm.chefs.resource.interim.ProductionGrid;
+import ca.bc.gov.srm.farm.chefs.resource.statementA.StatementANonParticipantPartner;
+import ca.bc.gov.srm.farm.chefs.resource.statementA.StatementAPartner;
 import ca.bc.gov.srm.farm.chefs.resource.submission.ChefsSubmissionDataResource;
 import ca.bc.gov.srm.farm.chefs.resource.submission.LabelValue;
 import ca.bc.gov.srm.farm.chefs.resource.submission.SubmissionListItemResource;
@@ -64,6 +66,8 @@ import ca.bc.gov.srm.farm.crm.resource.CrmTaskResource;
 import ca.bc.gov.srm.farm.domain.CropItem;
 import ca.bc.gov.srm.farm.domain.FarmUser;
 import ca.bc.gov.srm.farm.domain.FarmingOperation;
+import ca.bc.gov.srm.farm.domain.FarmingOperationPartner;
+import ca.bc.gov.srm.farm.domain.Person;
 import ca.bc.gov.srm.farm.domain.IncomeExpense;
 import ca.bc.gov.srm.farm.domain.ProductiveUnitCapacity;
 import ca.bc.gov.srm.farm.domain.Scenario;
@@ -79,6 +83,7 @@ import ca.bc.gov.srm.farm.service.CalculatorService;
 import ca.bc.gov.srm.farm.service.ChefsService;
 import ca.bc.gov.srm.farm.service.ServiceFactory;
 import ca.bc.gov.srm.farm.service.UserService;
+import ca.bc.gov.srm.farm.util.ApplicationVersionUtils;
 import ca.bc.gov.srm.farm.util.ScenarioUtils;
 
 public class ChefsInterimSubmissionTest extends ChefsSubmissionTest {
@@ -906,6 +911,66 @@ public class ChefsInterimSubmissionTest extends ChefsSubmissionTest {
       fail("ServiceException");
     }
 
+  }
+
+  @Test
+  public void partnershipCreatesInterimPartners() throws Exception {
+    Integer participantPin = 24107278;
+    Integer programYear = 2023;
+    Integer clientId = readDAO.readClient(participantPin).getClientId();
+    InterimSubmissionDataResource data = new InterimSubmissionDataResource();
+    data.setFiscalYearStart(java.sql.Date.valueOf("2023-01-01"));
+    data.setFiscalYearEnd(java.sql.Date.valueOf("2023-12-31"));
+    data.setMunicipalityCode(new LabelValue("Test", "41"));
+    data.setBusinessStructure("partnership");
+    data.setFarmingOperationPercentage(60.0);
+
+    StatementAPartner first = new StatementAPartner();
+    first.setPin(31415926);
+    first.setPercent(20.0);
+    StatementAPartner second = new StatementAPartner();
+    second.setPin(31415927);
+    second.setPercent(10.0);
+    data.setPartnershipGrid(Arrays.asList(first, second));
+    StatementANonParticipantPartner nonParticipant = new StatementANonParticipantPartner();
+    nonParticipant.setName("Non-participant");
+    nonParticipant.setPercent(10.0);
+    data.setNonParticipantPartnershipGrid(Collections.singletonList(nonParticipant));
+
+    Integer userNumber = ServiceFactory.getChefsSubmissionProcessorService().createInterimChefsScenario(
+        data, clientId, programYear, ApplicationVersionUtils.getDisplayVersion(), null, user);
+    CalculatorService calculator = ServiceFactory.getCalculatorService();
+    Scenario userScenario = calculator.loadScenario(participantPin, programYear, userNumber);
+    try {
+      Integer versionId = userScenario.getFarmingYear().getProgramYearVersionId();
+      ScenarioMetaData base = getProgramYearMetadata(participantPin, programYear).stream()
+          .filter(meta -> ScenarioTypeCodes.CHEF.equals(meta.getScenarioTypeCode())
+              && ScenarioCategoryCodes.CHEF_INTRM.equals(meta.getScenarioCategoryCode())
+              && versionId.equals(meta.getProgramYearVersionId()))
+          .findFirst().orElseThrow(() -> new AssertionError("Missing CHEF Interim scenario for version " + versionId));
+      Scenario chefsScenario = calculator.loadScenario(participantPin, programYear, base.getScenarioNumber());
+      for (Scenario scenario : Arrays.asList(chefsScenario, userScenario)) {
+        FarmingOperation operation = scenario.getFarmingYear().getFarmingOperations().get(0);
+        assertEquals(0.60, operation.getPartnershipPercent());
+        List<FarmingOperationPartner> partners = operation.getFarmingOperationPartners();
+        assertEquals(2, partners.size());
+        assertInterimPartner(partners, 31415926, 0.20);
+        assertInterimPartner(partners, 31415927, 0.10);
+      }
+    } finally {
+      deleteUserScenario(userScenario.getScenarioId());
+    }
+  }
+
+  private void assertInterimPartner(List<FarmingOperationPartner> partners, Integer pin, double percent) throws SQLException {
+    FarmingOperationPartner partner = partners.stream()
+        .filter(p -> pin.equals(p.getParticipantPin()))
+        .findFirst().orElseThrow(() -> new AssertionError("Missing partner PIN " + pin));
+    Person owner = readDAO.readClient(pin).getOwner();
+    assertEquals(owner.getFirstName(), partner.getFirstName());
+    assertEquals(owner.getLastName(), partner.getLastName());
+    assertEquals(owner.getCorpName(), partner.getCorpName());
+    assertEquals(percent, partner.getPartnerPercent().doubleValue());
   }
 
   @Test
