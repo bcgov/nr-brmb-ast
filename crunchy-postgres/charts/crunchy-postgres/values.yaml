@@ -77,7 +77,7 @@ pgBackRest:
       memory: 64Mi
     limits:
       cpu: 250m # receives repo1's WAL and writes the backups; often throttled at 50m
-      memory: 128Mi
+      memory: 256Mi # 128Mi was hit (OOMKilled) in test at the 17:00 diff on 2026-12-23; limits don't count toward quota
   sidecars:
     requests:
       cpu: 1m
